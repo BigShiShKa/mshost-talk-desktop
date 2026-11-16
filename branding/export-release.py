@@ -3,6 +3,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 """
 import hashlib
 import json
+import os
 from pathlib import Path
 import shutil
 from source_archive import validated_sources
@@ -16,7 +17,8 @@ installer = root / "out/make/squirrel.windows/x64/MSHost.Talk-windows-x64.exe"
 if not installer.is_file() or not (app / "MSHost Talk.exe").is_file():
     raise SystemExit("Build application and Squirrel installer before exporting")
 files = validated_sources(root)
-output = root.parents[1] / "Builds/TalkDesktop/dist" / version
+release_root = Path(os.environ.get("MSHOST_RELEASE_ROOT", str(root.parents[1] / "Builds/TalkDesktop/dist")))
+output = release_root / version
 output.mkdir(parents=True, exist_ok=True)
 prefix = f"MSHost-Talk-{version}-windows-x64"
 setup = output / f"{prefix}-setup.exe"

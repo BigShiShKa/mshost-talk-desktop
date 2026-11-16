@@ -24,6 +24,9 @@ try {
     } finally { Pop-Location }
     node branding/prepare-assets.cjs
     if ($LASTEXITCODE) { throw 'Asset generation failed' }
+    & (Join-Path $PSScriptRoot 'build-native.ps1')
+    node branding/apply-talk-patches.cjs
+    if ($LASTEXITCODE) { throw 'Talk patches failed' }
     $env:CHANNEL = 'stable'
     $package = Get-Content -Raw package.json | ConvertFrom-Json
     $env:npm_package_name = $package.name

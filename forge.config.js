@@ -13,6 +13,7 @@ const cheerio = require('cheerio')
 const mri = require('mri')
 const fs = require('node:fs')
 const path = require('node:path')
+const { spawnSync } = require('node:child_process')
 const semver = require('semver')
 const { MakerWix } = require('./build/MakerWix.js')
 const { resolveBuildConfig, resolveTalkPath } = require('./build/resolveBuildConfig.js')
@@ -152,6 +153,10 @@ let talkPackageJson
 module.exports = {
 	hooks: {
 		generateAssets() {
+			if (process.platform === 'win32') {
+				const native = spawnSync('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', path.join(__dirname, 'branding/build-native.ps1')], { stdio: 'inherit', windowsHide: true })
+				if (native.error || native.status !== 0) throw new Error('Selective audio capture helper build failed')
+			}
 			if (!fs.existsSync(TALK_PATH)) {
 				throw new Error(`Path does not exist TALK_PATH=${TALK_PATH}`)
 			}
@@ -205,6 +210,8 @@ module.exports = {
 
 	// https://electron.github.io/packager/main/interfaces/Options.html
 	packagerConfig: {
+		electronZipDir: process.env.MSHOST_ELECTRON_ZIP_DIR || undefined,
+		extraResource: process.platform === 'win32' ? [path.join(__dirname, 'native/audio-capture/bin/MSHostAudioCapture.exe')] : [],
 		// Common
 		name: BUILD_CONFIG.applicationName,
 		icon: path.join(__dirname, './img/icons/icon'),

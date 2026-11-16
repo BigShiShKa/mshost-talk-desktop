@@ -28,16 +28,10 @@ const isReady = ref(false)
  */
 function getStreamForMediaSource(mediaSourceId: ScreensharingSourceId) {
 	const MAX_PREVIEW_SIZE = 1024
-	// Special case for sharing all the screens with desktop audio in Electron
-	// In this case, it must have exactly these constraints
-	// "entire-desktop:0:0" is a custom sourceId for this specific case
+	// Previews never capture audio. The selected sound mode starts only on Share.
 	const constraints = mediaSourceId === 'entire-desktop:0:0'
 		? {
-				audio: {
-					mandatory: {
-						chromeMediaSource: 'desktop',
-					},
-				},
+				audio: false,
 				video: {
 					mandatory: {
 						chromeMediaSource: 'desktop',

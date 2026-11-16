@@ -5,19 +5,20 @@
 
 <script setup lang="ts">
 import type { ScreensharingSourceId } from './screensharing.types.ts'
+import type { ScreenShareSelection } from './screensharing.profile.ts'
 
 import { ref } from 'vue'
 import DesktopMediaSourceDialog from './DesktopMediaSourceDialog.vue'
 
 const showDialog = ref<boolean>(false)
 
-let promiseWithResolvers: PromiseWithResolvers<{ sourceId: ScreensharingSourceId | '' }> | null = null
+let promiseWithResolvers: PromiseWithResolvers<ScreenShareSelection | { sourceId: '' }> | null = null
 
 /**
  * @param sourceId - Selected screensharing sourceID
  */
-function handlePrompt(sourceId: ScreensharingSourceId | '') {
-	promiseWithResolvers!.resolve({ sourceId })
+function handlePrompt(selection: ScreenShareSelection | '') {
+	promiseWithResolvers!.resolve(selection === '' ? { sourceId: '' } : selection)
 	promiseWithResolvers = null
 	showDialog.value = false
 }

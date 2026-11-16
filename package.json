@@ -1,6 +1,6 @@
 {
   "name": "mshost-talk-desktop",
-  "version": "2.3.4-alpha.3",
+  "version": "2.3.4-alpha.4",
   "private": true,
   "bugs": {
     "url": "https://github.com/BigShiShKa/mshost-talk-desktop/issues",
@@ -43,7 +43,10 @@
     "package:windows:x64:msi": "electron-forge make --from-package --platform=win32 --arch=x64 --targets=wix",
     "release:package": "npx -y zx ./scripts/prepare-release-packages.mjs",
     "start": "npm run dev",
-    "ts:check": "vue-tsc --noEmit"
+    "ts:check": "vue-tsc --noEmit",
+    "test": "node --test branding/tests/*.test.cjs",
+    "test:media": "electron branding/smoke-media.cjs",
+    "test:process-audio": "node branding/smoke-process-audio.cjs"
   },
   "overrides": {
     "icon-gen": {

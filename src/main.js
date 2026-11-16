@@ -14,6 +14,7 @@ const { registerAppProtocolHandler } = require('./app/appProtocol.ts')
 const { verifyCertificate, promptCertificateTrust } = require('./app/certificate.service.ts')
 const { cli } = require('./app/cli.ts')
 const { credentialStore } = require('./app/credentialStore.js')
+const { setupAudioCaptureIPC, rememberAudioCaptureSources } = require('./app/audioCapture.service.ts')
 const { openChromeWebRtcInternals } = require('./app/dev.utils.ts')
 const { triggerDownloadUrl } = require('./app/downloads.ts')
 const { setupReleaseNotificationScheduler, checkForUpdate } = require('./app/githubRelease.service.ts')
@@ -67,6 +68,7 @@ if (!app.requestSingleInstanceLock()) {
 }
 
 ipcMain.on('app:quit', () => app.quit())
+setupAudioCaptureIPC()
 ipcMain.handle('app:getSystemInfo', () => systemInfo)
 ipcMain.handle('app:buildTitle', (event, title) => buildTitle(title))
 ipcMain.handle('app:getSystemL10n', () => ({
@@ -86,7 +88,7 @@ ipcMain.on('app:toggleDevTools', (event) => event.sender.toggleDevTools())
 ipcMain.handle('app:anything', () => { /* Put any code here to run it from UI */ })
 ipcMain.on('app:openChromeWebRtcInternals', () => openChromeWebRtcInternals())
 ipcMain.handle('app:update:check', async () => await checkForUpdate({ forceRequest: true }))
-ipcMain.handle('app:getDesktopCapturerSources', async () => {
+ipcMain.handle('app:getDesktopCapturerSources', async (event) => {
 	// macOS 10.15 Catalina or higher requires consent for screen access
 	if (isMac && systemPreferences.getMediaAccessStatus('screen') !== 'granted') {
 		// Open System Preferences to allow screen recording
@@ -107,6 +109,7 @@ ipcMain.handle('app:getDesktopCapturerSources', async () => {
 		},
 	})
 
+	await rememberAudioCaptureSources(event, sources)
 	return sources.map((source) => ({
 		id: source.id,
 		name: source.name,

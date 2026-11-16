@@ -5,6 +5,8 @@
 
 <script setup lang="ts">
 import type { ScreensharingSource, ScreensharingSourceId } from './screensharing.types.ts'
+import { DEFAULT_SCREEN_PROFILE, validateSelection, type ScreenShareSelection, type ScreenShareProfile, type ScreenAudioMode } from './screensharing.profile.ts'
+import { getCurrentUser } from '@nextcloud/auth'
 
 import IconCancel from '@mdi/svg/svg/cancel.svg?raw'
 import IconMonitorShare from '@mdi/svg/svg/monitor-share.svg?raw'
@@ -19,13 +21,26 @@ import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
 import DesktopMediaSourcePreview from './DesktopMediaSourcePreview.vue'
 
 const emit = defineEmits<{
-	submit: [ScreensharingSourceId]
+	submit: [ScreenShareSelection]
 	cancel: []
 }>()
 
 const livePreview = ref(false)
 const selectedSourceId = ref<ScreensharingSourceId | null>(null)
 const sources = ref<ScreensharingSource[] | null>(null)
+const profileKey = `mshost-screen-profile:${window.location.origin}:${getCurrentUser()?.uid ?? 'guest'}`
+function loadProfile(): ScreenShareProfile {
+	try {
+		const saved = JSON.parse(localStorage.getItem(profileKey) || 'null') as ScreenShareProfile
+		return validateSelection({ sourceId: 'screen:0:0', profile: saved, audioMode: 'none' }).profile
+	} catch { return { ...DEFAULT_SCREEN_PROFILE } }
+}
+const profile = ref(loadProfile())
+const audioMode = ref<ScreenAudioMode>('none')
+const audioSupported = ref(false)
+window.TALK_DESKTOP.audioCaptureSupport?.().then((value: { supported: boolean }) => { audioSupported.value = value.supported }).catch(() => {})
+watch(selectedSourceId, () => { audioMode.value = 'none' })
+const selectedIsWindow = computed(() => selectedSourceId.value?.startsWith('window:'))
 
 const screenSources = computed(() => sources.value?.filter((source) => source.id.startsWith('screen:') || source.id.startsWith('entire-desktop:')))
 const windowSources = computed(() => sources.value?.filter((source) => source.id.startsWith('window:')))
@@ -75,7 +90,7 @@ async function requestDesktopCapturerSources() {
 	// But it is possible to capture it. "entire-desktop:0:0" is a custom sourceId for this specific case.
 	const entireDesktop: ScreensharingSource = {
 		id: 'entire-desktop:0:0',
-		name: screens.length > 1 ? t('talk_desktop', 'Audio + All screens') : t('talk_desktop', 'Audio + Screen'),
+		name: screens.length > 1 ? 'Все экраны' : 'Весь экран',
 		icon: null,
 		thumbnail: null,
 	}
@@ -108,7 +123,9 @@ function handleVideoSuspend(source: ScreensharingSource) {
  * Handle the submit event of the dialog
  */
 function handleSubmit() {
-	emit('submit', selectedSourceId.value!)
+	const selection = validateSelection({ sourceId: selectedSourceId.value!, profile: profile.value, audioMode: audioMode.value })
+	localStorage.setItem(profileKey, JSON.stringify(selection.profile))
+	emit('submit', selection)
 }
 
 /**
@@ -124,6 +141,12 @@ function handleCancel() {
 		:name="t('talk_desktop', 'Choose what to share')"
 		size="large"
 		@update:open="handleCancel">
+		<div class="mshost-share-options">
+			<label>Разрешение <select v-model.number="profile.height" aria-label="Разрешение демонстрации"><option v-for="height in [360, 480, 720, 1080]" :key="height" :value="height">{{ height }}p</option></select></label>
+			<label>Частота кадров <select v-model.number="profile.fps" aria-label="Частота кадров демонстрации"><option :value="30">30 FPS</option><option :value="60">60 FPS</option></select></label>
+			<label>Звук <select v-model="audioMode" aria-label="Звук демонстрации"><option value="none">Без звука</option><option v-if="audioSupported && selectedIsWindow" value="application">Звук выбранного приложения</option><option v-if="audioSupported && !selectedIsWindow" value="system-excluding-talk">Системный звук без Talk</option></select></label>
+			<p v-if="!audioSupported">Избирательный захват звука недоступен в этой системе.</p>
+		</div>
 		<div v-if="sources" class="capture-source-grid">
 			<h3 v-if="screenSources?.length && !singleSource" class="capture-source-section-heading">
 				{{ t('talk_desktop', 'Entire screens') }}
@@ -176,6 +199,8 @@ function handleCancel() {
 </template>
 
 <style scoped lang="scss">
+.mshost-share-options { display: flex; flex-wrap: wrap; gap: 12px; padding: 8px 16px; }
+.mshost-share-options label { display: flex; flex-direction: column; }
 .capture-source-grid {
 	display: grid;
 	/* 280 is approximately 1/3 of the default large dialog size */

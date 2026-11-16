@@ -4,3 +4,4 @@
  */
 
 export { getDesktopMediaSource } from './getDesktopMediaSource.ts'
+export { captureDesktopMedia } from './captureDesktopMedia.ts'

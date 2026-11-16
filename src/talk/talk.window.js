@@ -4,6 +4,7 @@
  */
 
 const { BrowserWindow } = require('electron')
+const { registerAudioCaptureWindow } = require('../app/audioCapture.service.ts')
 const { setupTray } = require('../app/app.tray.js')
 const { getAppConfig } = require('../app/AppConfig.ts')
 const { applyContextMenu } = require('../app/applyContextMenu.js')
@@ -65,6 +66,14 @@ function createTalkWindow() {
 	}
 	 */
 
+	registerAudioCaptureWindow(window, getWindowUrl('talk'))
+	window.webContents.on('did-create-window', (child, details) => {
+		const expected = new URL(getWindowUrl('talk'))
+		const opened = new URL(details.url)
+		if (opened.origin === expected.origin && opened.pathname === expected.pathname) {
+			registerAudioCaptureWindow(child, getWindowUrl('talk'))
+		}
+	})
 	applyExternalLinkHandler(window, {
 		...talkWindowOptions,
 		...getScaledWindowSize({

@@ -76,6 +76,10 @@ function resolveBuildConfig() {
  * Resolve path to the build-in Talk
  */
 function resolveTalkPath() {
+	// MSHost changes are tracked separately; node_modules stays an immutable base.
+	if (!process.env.TALK_PATH) {
+		return require('../branding/apply-talk-patches.cjs').prepareTalk()
+	}
 	// TODO: migrate to .overrides/spreed/
 	const talkOverridesPath = resolve(process.env.TALK_PATH || join(__dirname, '../spreed'))
 

@@ -97,6 +97,10 @@ const TALK_DESKTOP = {
 	 * @return {Promise<{ id: string, name: string, icon?: string }[]|null>}
 	 */
 	getDesktopCapturerSources: () => ipcRenderer.invoke('app:getDesktopCapturerSources'),
+	audioCaptureSupport: () => ipcRenderer.invoke('audioCapture:support'),
+	startAudioCapture: (selection) => ipcRenderer.invoke('audioCapture:start', selection),
+	readAudioCapture: (captureId) => ipcRenderer.invoke('audioCapture:read', captureId),
+	stopAudioCapture: (captureId) => ipcRenderer.invoke('audioCapture:stop', captureId),
 	/**
 	 * Relaunch an entire application
 	 */

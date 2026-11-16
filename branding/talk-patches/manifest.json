@@ -1,0 +1,455 @@
+{
+  "version": "25.0.7",
+  "files": [
+    {
+      "path": "src/utils/webrtc/simplewebrtc/localmedia.js",
+      "sha256": "22aa0f26a5fce61dfefec64f0439f76db761d22e34805f08524b7a8513d2177e",
+      "edits": [
+        {
+          "find": "import NoiseSuppressor from '../../media/pipeline/NoiseSuppressor.js'",
+          "replace": "import NoiseSuppressor from '../../media/pipeline/NoiseSuppressor.js'\nimport MicrophoneGain from '../../media/pipeline/MicrophoneGain.js'\nimport { mediaPreferences, MICROPHONE_VOLUME_EVENT } from '../../media/mshostMediaSettings.js'"
+        },
+        {
+          "find": "this._noiseSuppressor = new NoiseSuppressor()",
+          "replace": "this._noiseSuppressor = new NoiseSuppressor()\n\tthis._microphoneGain = new MicrophoneGain()\n\tthis._updateMicrophoneGain = () => this._microphoneGain.setGain(mediaPreferences().getMicrophoneVolume() / 100)\n\tthis._updateMicrophoneGain()"
+        },
+        {
+          "find": "this._noiseSuppressor.connectTrackSink('default', this._speakingMonitor)\n\tthis._noiseSuppressor.connectTrackSink('default', this._trackToStream, 'audio')\n\tthis._noiseSuppressor.connectTrackSink('default', this._trackToSentStream, 'audio')",
+          "replace": "this._noiseSuppressor.connectTrackSink('default', this._microphoneGain)\n\tthis._microphoneGain.connectTrackSink('default', this._speakingMonitor)\n\tthis._microphoneGain.connectTrackSink('default', this._trackToStream, 'audio')\n\tthis._microphoneGain.connectTrackSink('default', this._trackToSentStream, 'audio')"
+        },
+        {
+          "find": "this._mediaDevicesSource.start(retryNoVideoCallback)",
+          "replace": "window.removeEventListener(MICROPHONE_VOLUME_EVENT, this._updateMicrophoneGain)\n\twindow.addEventListener(MICROPHONE_VOLUME_EVENT, this._updateMicrophoneGain)\n\tthis._updateMicrophoneGain()\n\tthis._mediaDevicesSource.start(retryNoVideoCallback)"
+        },
+        {
+          "find": "LocalMedia.prototype.stop = function() {",
+          "replace": "LocalMedia.prototype.stop = function() {\n\twindow.removeEventListener(MICROPHONE_VOLUME_EVENT, this._updateMicrophoneGain)"
+        }
+      ]
+    },
+    {
+      "path": "src/components/MediaSettings/AdvancedAudioDialog.vue",
+      "sha256": "2c2796217db477a06736ef553fbc27bd86c30afd631a03bc2e130a791305c682",
+      "edits": [
+        {
+          "find": "import { computed } from 'vue'",
+          "replace": "import { computed, ref } from 'vue'\nimport { mediaPreferences, setMicrophoneVolume } from '../../utils/media/mshostMediaSettings.js'"
+        },
+        {
+          "find": "const settingsStore = useSettingsStore()",
+          "replace": "const settingsStore = useSettingsStore()\nconst originalMicrophoneVolume = mediaPreferences().getMicrophoneVolume()\nconst microphoneVolume = ref(originalMicrophoneVolume)\nfunction updateMicrophoneVolume(event: Event) {\n\tmicrophoneVolume.value = setMicrophoneVolume(Number((event.target as HTMLInputElement).value))\n}"
+        },
+        {
+          "find": "// Revert changes",
+          "replace": "// Revert changes\n\t\tsetMicrophoneVolume(originalMicrophoneVolume)"
+        },
+        {
+          "find": "\t\t<NcRadioGroup\n",
+          "replace": "\t\t<label class=\"mshost-microphone-volume\">\n\t\t\tГромкость микрофона: {{ microphoneVolume }}%\n\t\t\t<input type=\"range\" min=\"0\" max=\"100\" step=\"1\" :value=\"microphoneVolume\" aria-label=\"Громкость микрофона\" @input=\"updateMicrophoneVolume\">\n\t\t\t<button type=\"button\" @click=\"microphoneVolume = setMicrophoneVolume(100)\">Сбросить к 100%</button>\n\t\t</label>\n\t\t<NcRadioGroup\n"
+        }
+      ]
+    },
+    {
+      "path": "src/utils/webrtc/CallParticipantsAudioPlayer.js",
+      "sha256": "bbd17fd42699bf9e3685479fa9e5639a329c8a6a65592e74dbe688f4b43f9c23",
+      "edits": [
+        {
+          "find": "import { mediaDevicesManager } from '../webrtc/index.js'",
+          "replace": "import { mediaDevicesManager, localMediaModel } from '../webrtc/index.js'\nimport ParticipantVoiceGain from '../media/ParticipantVoiceGain.js'\nimport { mediaPreferences, PARTICIPANT_VOLUME_EVENT } from '../media/mshostMediaSettings.js'"
+        },
+        {
+          "find": "this._callParticipantCollection = callParticipantCollection",
+          "replace": "this._callParticipantCollection = callParticipantCollection\n\tthis._voiceGains = new Map()\n\tthis._updateVoiceVolumes = () => {\n\t\tfor (const model of this._callParticipantCollection.callParticipantModels) {\n\t\t\tconst actor = { actorType: model.get('actorType'), actorId: model.get('actorId'), token: localMediaModel.get('token') }\n\t\t\tthis._voiceGains.get(model.get('peerId') + '-stream')?.setVolume(mediaPreferences().getParticipantVolume(actor))\n\t\t}\n\t}\n\twindow.addEventListener(PARTICIPANT_VOLUME_EVENT, this._updateVoiceVolumes)"
+        },
+        {
+          "find": "\tdestroy() {",
+          "replace": "\tdestroy() {\n\t\twindow.removeEventListener(PARTICIPANT_VOLUME_EVENT, this._updateVoiceVolumes)\n\t\tfor (const node of this._voiceGains.values()) node.destroy()\n\t\tthis._voiceGains.clear()"
+        },
+        {
+          "find": "callParticipantModel.on('change:stream', this._handleStreamChangedBound)",
+          "replace": "callParticipantModel.on('change:stream', this._handleStreamChangedBound)\n\t\tcallParticipantModel.on('change:actorId', this._updateVoiceVolumes)\n\t\tcallParticipantModel.on('change:actorType', this._updateVoiceVolumes)"
+        },
+        {
+          "find": "callParticipantModel.off('change:stream', this._handleStreamChangedBound)",
+          "replace": "callParticipantModel.off('change:stream', this._handleStreamChangedBound)\n\t\tcallParticipantModel.off('change:actorId', this._updateVoiceVolumes)\n\t\tcallParticipantModel.off('change:actorType', this._updateVoiceVolumes)"
+        },
+        {
+          "find": "\t_setAudioElement(id, stream, mute = false) {",
+          "replace": "\t_setAudioElement(id, stream, mute = false) {\n\t\tthis._voiceGains.get(id)?.destroy()\n\t\tthis._voiceGains.delete(id)\n\t\tif (stream?.getAudioTracks().length && id.endsWith('-stream')) {\n\t\t\tconst voice = new ParticipantVoiceGain(stream)\n\t\t\tthis._voiceGains.set(id, voice)\n\t\t\tstream = voice.stream\n\t\t\tthis._updateVoiceVolumes()\n\t\t}"
+        }
+      ]
+    },
+    {
+      "path": "src/components/RightSidebar/Participants/ParticipantItem.vue",
+      "sha256": "809278cc12cf42a155602c6d76c1b69ab1d82a5bf0607ba13effdedd42693358",
+      "edits": [
+        {
+          "find": "<script>",
+          "replace": "<script>\nimport { openParticipantVolume } from '../../../utils/media/openParticipantVolume.js'"
+        },
+        {
+          "find": "\t\tclass=\"participant\"",
+          "replace": "\t\tclass=\"participant\"\n\t\t@contextmenu=\"!isSelf && showMshostVolume($event)\""
+        },
+        {
+          "find": "\tmethods: {",
+          "replace": "\tmethods: {\n\t\tshowMshostVolume(event) { openParticipantVolume(event, this.participant, this.token) },"
+        },
+        {
+          "find": "\t\t\t<!-- Grant or revoke owner/moderator permissions -->",
+          "replace": "\t\t\t<NcActionButton v-if=\"!isSelf\" @click=\"showMshostVolume($event)\">Громкость голоса</NcActionButton>\n\t\t\t<!-- Grant or revoke owner/moderator permissions -->"
+        }
+      ]
+    },
+    {
+      "path": "src/components/CallView/shared/VideoBottomBar.vue",
+      "sha256": "69058099a9713b5d617acf2349e4fcc420b032eb88158da9eaff247c3346604b",
+      "edits": [
+        {
+          "find": "<script>",
+          "replace": "<script>\nimport { openParticipantVolume } from '../../../utils/media/openParticipantVolume.js'"
+        },
+        {
+          "find": "\t\tclass=\"wrapper\"",
+          "replace": "\t\tclass=\"wrapper\"\n\t\t@contextmenu=\"openMshostVolume($event)\""
+        },
+        {
+          "find": "\tmethods: {",
+          "replace": "\tmethods: {\n\t\topenMshostVolume(event) { if (!this.isScreen) openParticipantVolume(event, this.model.attributes, this.token) },"
+        }
+      ]
+    },
+    {
+      "path": "src/App.vue",
+      "sha256": "6f25cd3ae7010b96df890fcb09cbc9d43c7b115537227d0ef84e4a559edd4195",
+      "edits": [
+        {
+          "find": "import { getCurrentUser } from '@nextcloud/auth'",
+          "replace": "import { getCurrentUser } from '@nextcloud/auth'\nimport ActiveCallHost from './components/CallView/ActiveCallHost.vue'\nimport { activeCallState } from './stores/activeCall.js'\nimport { conversationTransition } from './utils/activeCallPolicy.js'"
+        },
+        {
+          "find": "\tcomponents: {",
+          "replace": "\tcomponents: {\n\t\tActiveCallHost,"
+        },
+        {
+          "find": "\t\t\ttoken: useGetToken(),",
+          "replace": "\t\t\tactiveCallState,\n\t\t\ttoken: useGetToken(),"
+        },
+        {
+          "find": "\t\t\t<router-view />",
+          "replace": "\t\t\t<ActiveCallHost v-if=\"activeCallState.token\" :key=\"activeCallState.token\" :token=\"activeCallState.token\" :expanded=\"activeCallState.token === token\" />\n\t\t\t<router-view v-show=\"!activeCallState.token || activeCallState.token !== token\" />"
+        },
+        {
+          "find": "return !this.isLeavingAfterSessionIssue && this.isInCall",
+          "replace": "return !this.isLeavingAfterSessionIssue && (!!this.activeCallState.token || this.isInCall)"
+        },
+        {
+          "find": "const beforeRouteChangeListener = async (to, from, next) => {",
+          "replace": "const beforeRouteChangeListener = async (to, from, next) => {\n\t\t\tconst transition = conversationTransition(from.name === 'conversation' ? from.params.token : null, to.name === 'conversation' ? to.params.token : null, activeCallState.token)"
+        },
+        {
+          "find": "await this.$store.dispatch('leaveConversation', { token: from.params.token })",
+          "replace": "if (transition.leave) await this.$store.dispatch('leaveConversation', { token: transition.leave })"
+        },
+        {
+          "find": "this.$store.dispatch('joinConversation', { token: to.params.token })",
+          "replace": "if (transition.join) this.$store.dispatch('joinConversation', { token: transition.join })\n\t\t\t\telse if (transition.fetchParticipants) await this.$store.dispatch('fetchParticipants', { token: transition.fetchParticipants })"
+        },
+        {
+          "find": "} else if (!this.warnLeaving || this.skipLeaveWarning || this.isVoiceRoom(from.params.token)) {",
+          "replace": "} else if (activeCallState.token || !this.warnLeaving || this.skipLeaveWarning || this.isVoiceRoom(from.params.token)) {"
+        },
+        {
+          "find": "\twatch: {",
+          "replace": "\twatch: {\n\t\t'activeCallState.token': async function(token, previous) {\n\t\t\tif (!token && previous && this.token && this.token !== previous) {\n\t\t\t\tawait this.$store.dispatch('leaveConversation', { token: previous })\n\t\t\t\tawait this.$store.dispatch('joinConversation', { token: this.token })\n\t\t\t}\n\t\t},"
+        }
+      ]
+    },
+    {
+      "path": "src/views/MainView.vue",
+      "sha256": "10fb9893b7f2d2d982c0630d9e4ceaf2cc41c26176d4f7370fabc7348a8e9e05",
+      "edits": [
+        {
+          "find": "<CallView v-else-if=\"isInCall\" :token=\"token\" />",
+          "replace": "<div v-else-if=\"isInCall\" />"
+        },
+        {
+          "find": "import type { Conversation } from '../types/index.ts'",
+          "replace": "import type { Conversation } from '../types/index.ts'\nimport { activeCallState } from '../stores/activeCall.js'"
+        },
+        {
+          "find": "function handleDirectCall(routeToken: string) {",
+          "replace": "function handleDirectCall(routeToken: string) {\n\tif (activeCallState.token) return"
+        }
+      ]
+    },
+    {
+      "path": "src/store/participantsStore.js",
+      "sha256": "06374c0571cd2fcb7655d205e3f0699128ef360ec97b995756edf7b423a1ab37",
+      "edits": [
+        {
+          "find": "import { isCancel } from '@nextcloud/axios'",
+          "replace": "import { isCancel } from '@nextcloud/axios'\nimport { activeCallState, startActiveCall, endActiveCall } from '../stores/activeCall.js'"
+        },
+        {
+          "find": "setInCall(state, { token, sessionId, flags }) {",
+          "replace": "setInCall(state, { token, sessionId, flags }) {\n\t\tif (flags === PARTICIPANT.CALL_FLAG.DISCONNECTED) endActiveCall(token)"
+        },
+        {
+          "find": "const actualFlags = await joinCall(token, flags, silent, recordingConsent, silentFor, options)",
+          "replace": "const actualFlags = await joinCall(token, flags, silent, recordingConsent, silentFor, options)\n\t\t\tstartActiveCall(token)"
+        }
+      ]
+    },
+    {
+      "path": "src/composables/useGetToken.ts",
+      "sha256": "53118bc89087620c6b2eb45cd9fc5a6220abd0fefbf03283830bbd0c01a01126",
+      "edits": [
+        {
+          "find": "import { createSharedComposable } from '@vueuse/core'",
+          "replace": "import { inject, type Ref } from 'vue'\nimport { ACTIVE_CALL_TOKEN } from '../stores/activeCall.js'"
+        },
+        {
+          "find": "export const useGetToken = createSharedComposable(function() {",
+          "replace": "export function useGetToken() {\n\tconst callToken = inject<Ref<string> | null>(ACTIVE_CALL_TOKEN, null)\n\tif (callToken) return callToken"
+        },
+        {
+          "find": "\n})",
+          "replace": "\n}"
+        }
+      ]
+    },
+    {
+      "path": "src/composables/useIsInCall.js",
+      "sha256": "4deecf6ca24c200e82592a0282f292f941d690a58db67bcc920c20535c2541e4",
+      "edits": [
+        {
+          "find": "export const useIsInCall = createSharedComposable(useIsInCallComposable)",
+          "replace": "export const useIsInCall = useIsInCallComposable"
+        }
+      ]
+    },
+    {
+      "path": "src/composables/useJoinCall.ts",
+      "sha256": "aaebfe88bdcf6aa3f8b0cbaff5e947f6c9101b2e814778b2f5916cc39a3983c1",
+      "edits": [
+        {
+          "find": "import type { Participant } from '../types/index.ts'",
+          "replace": "import type { Participant } from '../types/index.ts'\nimport { activeCallState } from '../stores/activeCall.js'"
+        },
+        {
+          "find": "\t\tconst conversation = vuexStore.getters.conversation(token)",
+          "replace": "\t\tif (activeCallState.token && activeCallState.token !== token) { showError('Перед новым звонком завершите текущий'); return }\n\t\tconst conversation = vuexStore.getters.conversation(token)"
+        }
+      ]
+    },
+    {
+      "path": "src/components/NewMessage/NewMessage.vue",
+      "sha256": "3f76a947be9a1a531e1a7c8af79f005ee9bbf2eaa8a22b0bce98592f8973c1e2",
+      "edits": [
+        {
+          "find": "<script>",
+          "replace": "<script>\nimport { activeCallState } from '../../stores/activeCall.js'"
+        },
+        {
+          "find": "\t\t\treturn this.tokenStore.currentConversationIsJoined",
+          "replace": "\t\t\treturn this.tokenStore.currentConversationIsJoined || (!!activeCallState.token && !this.actorStore.isActorGuest)"
+        }
+      ]
+    },
+    {
+      "path": "src/composables/useGetMessages.ts",
+      "sha256": "8abb28ba99c330355c1fbe3870ff495840dd4deec39109b4d03351e8e38f9cc1",
+      "edits": [
+        {
+          "find": "import { isCancel } from '@nextcloud/axios'",
+          "replace": "import { isCancel } from '@nextcloud/axios'\nimport { activeCallState } from '../stores/activeCall.js'"
+        },
+        {
+          "find": "\t\t\t\tchatRelaySupported = null",
+          "replace": "\t\t\t\tchatRelaySupported = activeCallState.token ? false : null"
+        },
+        {
+          "find": "if (features.includes('chat-relay')) {",
+          "replace": "if (features.includes('chat-relay') && !activeCallState.token) {"
+        }
+      ]
+    },
+    {
+      "path": "src/composables/useActiveSession.ts",
+      "sha256": "e49e0c5892601d2401a101cc9d7fc71af74fa3ff4402b7fc9fa169d9ca8ca07e",
+      "edits": [
+        {
+          "find": "import { computed, onBeforeUnmount, ref, watch } from 'vue'",
+          "replace": "import { computed, onBeforeUnmount, ref, watch } from 'vue'\nimport { activeCallState } from '../stores/activeCall.js'"
+        },
+        {
+          "find": "const token = useGetToken()",
+          "replace": "const viewedToken = useGetToken()\n\tconst token = computed(() => activeCallState.token || viewedToken.value)"
+        },
+        {
+          "find": "const isInCall = useIsInCall()",
+          "replace": "const viewedCall = useIsInCall()\n\tconst isInCall = computed(() => !!activeCallState.token || viewedCall.value)"
+        }
+      ]
+    },
+    {
+      "path": "src/utils/webrtc/SpeakingStatusHandler.js",
+      "sha256": "0a450c8c0374f18739cefe732e021b34263dcb734fee92114b7741a97691040c",
+      "edits": [
+        {
+          "find": "this.#tokenStore.token,",
+          "replace": "(this.#tokenStore.lastJoinedConversationToken || this.#tokenStore.token),"
+        }
+      ]
+    },
+    {
+      "path": "src/utils/webrtc/webrtc.js",
+      "sha256": "9113f4a175ee6545d185b54036786241b59e2fea5872e8b9bfe625efea43413a",
+      "edits": [
+        {
+          "find": "token: tokenStore.token,",
+          "replace": "token: tokenStore.lastJoinedConversationToken || tokenStore.token,"
+        }
+      ]
+    },
+    {
+      "path": "src/utils/webrtc/models/LocalMediaModel.js",
+      "sha256": "e08faf06d5f08940e6ce430e7ffb4717e79a3ce23cb38b293b93b21a1f2a21ac",
+      "edits": [
+        {
+          "find": "this.set('token', this._tokenStore.token)",
+          "replace": "this.set('token', this._tokenStore.lastJoinedConversationToken || this._tokenStore.token)"
+        }
+      ]
+    },
+    {
+      "path": "src/services/participantsService.js",
+      "sha256": "b0136fa8b9903dcb0a93e158933dad8cd0a8727de8fee92b1bf314cc52f21932",
+      "edits": [
+        {
+          "find": "import axios from '@nextcloud/axios'",
+          "replace": "import axios from '@nextcloud/axios'\nimport { activeCallState } from '../stores/activeCall.js'\nimport { useTokenStore } from '../stores/token.ts'\nimport pinia from '../stores/pinia.ts'"
+        },
+        {
+          "find": "function setTyping(typing) {",
+          "replace": "function setTyping(typing) {\n\tif (activeCallState.token && useTokenStore(pinia).token !== activeCallState.token) return"
+        }
+      ]
+    },
+    {
+      "path": "src/utils/SignalingTypingHandler.js",
+      "sha256": "1ed84f88083b689bc5571f4a1c4865cb50ba497b9d81560b97df30d56fee4c72",
+      "edits": [
+        {
+          "find": "import { useActorStore } from '../stores/actor.ts'",
+          "replace": "import { useActorStore } from '../stores/actor.ts'\nimport { activeCallState } from '../stores/activeCall.js'"
+        },
+        {
+          "find": "this._tokenStore = useTokenStore(pinia)",
+          "replace": "const viewedTokenStore = useTokenStore(pinia)\n\tthis._tokenStore = { get token() { return activeCallState.token || viewedTokenStore.token } }"
+        }
+      ]
+    },
+    {
+      "path": "src/components/CallView/CallEndLeaveButton.vue",
+      "sha256": "952b86dea66bf8c342065b292fd5f7086e30a1f536d29b8a12585213f4f6c731",
+      "edits": [
+        {
+          "find": "import { useRouter } from 'vue-router'",
+          "replace": "import { useRouter, useRoute } from 'vue-router'\nimport { activeCallState } from '../../stores/activeCall.js'\nimport { navigateAfterCallEnd } from '../../utils/activeCallPolicy.js'"
+        },
+        {
+          "find": "const router = useRouter()",
+          "replace": "const router = useRouter()\nconst route = useRoute()"
+        },
+        {
+          "find": "if (isVoiceRoom.value) {",
+          "replace": "if (isVoiceRoom.value && !activeCallState.token) {"
+        },
+        {
+          "find": "\tloading.value = false\n}",
+          "replace": "\tloading.value = false\n\tif (navigateAfterCallEnd(route.params.token, token.value, isVoiceRoom.value)) router.push({ name: 'root' })\n}"
+        }
+      ]
+    },
+    {
+      "path": "src/components/MediaSettings/MediaSettings.vue",
+      "sha256": "658c09b30d18d8f1ffd6974a1caad1258eb4d036d903a87c144d1af4c6ac970a",
+      "edits": [
+        {
+          "find": "<script>",
+          "replace": "<script>\nimport { activeCallState } from '../../stores/activeCall.js'"
+        },
+        {
+          "find": "\t\tshowMediaSettings(page) {",
+          "replace": "\t\tshowMediaSettings(page) {\n\t\t\tif (activeCallState.token && activeCallState.token !== this.token) return"
+        }
+      ]
+    },
+    {
+      "path": "src/components/CallView/shared/VideoVue.vue",
+      "sha256": "8efd7124e36c1572216d44f8d8006386a89e6eae53954c6d827691ab119bee3a",
+      "edits": [
+        {
+          "find": "<script>",
+          "replace": "<script>\nimport { openParticipantVolume } from '../../../utils/media/openParticipantVolume.js'"
+        },
+        {
+          "find": "\t\tclass=\"video-container\"",
+          "replace": "\t\tclass=\"video-container\"\n\t\t@contextmenu=\"openMshostVolume($event)\""
+        },
+        {
+          "find": "\tmethods: {",
+          "replace": "\tmethods: {\n\t\topenMshostVolume(event) { openParticipantVolume(event, this.model.attributes, this.token) },"
+        }
+      ]
+    },
+    {
+      "path": "src/utils/webrtc/simplewebrtc/getscreenmedia.js",
+      "sha256": "225ce46378c18a89e84fcc48fcce482fc0c644c432d6067494bc48114aeff2d3",
+      "edits": [
+        {
+          "find": "\tif (IS_DESKTOP) {\n\t\treturn window.OCA.Talk.Desktop.getDesktopMediaSource()\n\t\t\t.then(({ sourceId }) => {\n\t\t\t\tif (!sourceId) {\n\t\t\t\t\t// User canceled\n\t\t\t\t\tconst error = new Error('NavigatorUserMediaError')\n\t\t\t\t\terror.name = 'PERMISSION_DENIED'\n\t\t\t\t\tthrow error\n\t\t\t\t}\n\n\t\t\t\t// Special case for sharing all the screens with desktop audio in Electron\n\t\t\t\t// In this case, it must have exactly these constraints\n\t\t\t\t// \"entire-desktop:0:0\" is a custom sourceId for this specific case\n\t\t\t\tconst constraints = (sourceId === 'entire-desktop:0:0')\n\t\t\t\t\t? {\n\t\t\t\t\t\t\taudio: {\n\t\t\t\t\t\t\t\tmandatory: {\n\t\t\t\t\t\t\t\t\tchromeMediaSource: 'desktop',\n\t\t\t\t\t\t\t\t},\n\t\t\t\t\t\t\t},\n\t\t\t\t\t\t\tvideo: {\n\t\t\t\t\t\t\t\tmandatory: {\n\t\t\t\t\t\t\t\t\tchromeMediaSource: 'desktop',\n\t\t\t\t\t\t\t\t},\n\t\t\t\t\t\t\t},\n\t\t\t\t\t\t}\n\t\t\t\t\t: {\n\t\t\t\t\t\t\taudio: false,\n\t\t\t\t\t\t\tvideo: {\n\t\t\t\t\t\t\t\tmandatory: {\n\t\t\t\t\t\t\t\t\tchromeMediaSource: 'desktop',\n\t\t\t\t\t\t\t\t\tchromeMediaSourceId: sourceId,\n\t\t\t\t\t\t\t\t},\n\t\t\t\t\t\t\t},\n\t\t\t\t\t\t}\n\t\t\t\treturn navigator.mediaDevices.getUserMedia(constraints)\n\t\t\t})\n\t\t\t.then((stream) => callback(null, stream))\n\t\t\t.catch((error) => callback(error))\n",
+          "replace": "\tif (IS_DESKTOP) {\n\t\treturn window.OCA.Talk.Desktop.getDesktopMediaSource()\n\t\t\t.then(selection => window.OCA.Talk.Desktop.captureDesktopMedia(selection))\n\t\t\t.then(stream => callback(null, stream))\n\t\t\t.catch(error => callback(error))\n"
+        }
+      ]
+    },
+    {
+      "path": "src/components/CallView/ActiveCallHost.vue",
+      "source": "files/src/components/CallView/ActiveCallHost.vue"
+    },
+    {
+      "path": "src/components/CallView/shared/ParticipantVolumeMenu.vue",
+      "source": "files/src/components/CallView/shared/ParticipantVolumeMenu.vue"
+    },
+    {
+      "path": "src/stores/activeCall.js",
+      "source": "files/src/stores/activeCall.js"
+    },
+    {
+      "path": "src/utils/activeCallPolicy.js",
+      "source": "files/src/utils/activeCallPolicy.js"
+    },
+    {
+      "path": "src/utils/media/MediaPreferences.js",
+      "source": "files/src/utils/media/MediaPreferences.js"
+    },
+    {
+      "path": "src/utils/media/mshostMediaSettings.js",
+      "source": "files/src/utils/media/mshostMediaSettings.js"
+    },
+    {
+      "path": "src/utils/media/openParticipantVolume.js",
+      "source": "files/src/utils/media/openParticipantVolume.js"
+    },
+    {
+      "path": "src/utils/media/ParticipantVoiceGain.js",
+      "source": "files/src/utils/media/ParticipantVoiceGain.js"
+    },
+    {
+      "path": "src/utils/media/pipeline/MicrophoneGain.js",
+      "source": "files/src/utils/media/pipeline/MicrophoneGain.js"
+    }
+  ]
+}

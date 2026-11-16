@@ -1,0 +1,25 @@
+/* SPDX-FileCopyrightText: 2026 MSHost contributors
+ * SPDX-License-Identifier: AGPL-3.0-or-later */
+const { test } = require('node:test')
+const assert = require('node:assert/strict')
+const path = require('node:path')
+const { CaptureAudioBuffer } = require('./load-module.cjs')(path.join(__dirname, '../../src/app/audioCapture.protocol.ts'))
+test('capture protocol handles split handshake and aligned PCM with bounded latency', () => {
+	assert.equal(typeof CaptureAudioBuffer, 'function', 'capture buffering is missing')
+	const stream = new CaptureAudioBuffer()
+	stream.append(Buffer.from('{"protocol":1,"sampleRate":48000,'))
+	assert.equal(stream.ready, false)
+	stream.append(Buffer.from('"channels":2,"format":"f32le"}\n'))
+	assert.equal(stream.ready, true)
+	stream.append(Buffer.from([1, 2, 3]))
+	assert.equal(stream.read().length, 0)
+	stream.append(Buffer.from([4, 5, 6, 7, 8]))
+	assert.deepEqual([...stream.read()], [1, 2, 3, 4, 5, 6, 7, 8])
+	stream.append(Buffer.alloc(400000, 1))
+	assert.equal(stream.read().length, 192000)
+})
+test('unexpected helper protocol is rejected before data reaches renderer', () => {
+	assert.equal(typeof CaptureAudioBuffer, 'function')
+	assert.throws(() => new CaptureAudioBuffer().append(Buffer.from('{"protocol":1,"sampleRate":8000,"channels":1,"format":"s16"}\n')))
+	assert.throws(() => new CaptureAudioBuffer().append(Buffer.alloc(5000)))
+})

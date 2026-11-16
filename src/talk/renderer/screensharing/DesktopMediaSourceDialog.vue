@@ -42,7 +42,7 @@ window.TALK_DESKTOP.audioCaptureSupport?.().then((value: { supported: boolean })
 watch(selectedSourceId, () => { audioMode.value = 'none' })
 const selectedIsWindow = computed(() => selectedSourceId.value?.startsWith('window:'))
 
-const screenSources = computed(() => sources.value?.filter((source) => source.id.startsWith('screen:') || source.id.startsWith('entire-desktop:')))
+const screenSources = computed(() => sources.value?.filter((source) => source.id.startsWith('screen:')))
 const windowSources = computed(() => sources.value?.filter((source) => source.id.startsWith('window:')))
 
 const singleSource = computed(() => sources.value && sources.value.length === 1)
@@ -53,7 +53,6 @@ const singleSource = computed(() => sources.value && sources.value.length === 1)
 // As a result:
 // - Live preview is not possible
 // - Sources list update is not possible
-// - There is no the entire-desktop option
 // See also: https://github.com/electron/electron/issues/27732
 const livePreviewAvailable = !window.systemInfo.isWayland
 if (!window.systemInfo.isWayland) {
@@ -82,24 +81,10 @@ async function requestDesktopCapturerSources() {
 		}
 	}
 
-	// Separate sources to combine them then to [screens, desktop, windows]
+	// Audio is selected separately; each screen keeps its physical capture ID.
 	const screens = sources.value.filter((source) => source.id.startsWith('screen:'))
 	const windows = sources.value.filter((source) => source.id.startsWith('window:'))
-
-	// There is no sourceId for the entire desktop with all the screens and audio in Electron.
-	// But it is possible to capture it. "entire-desktop:0:0" is a custom sourceId for this specific case.
-	const entireDesktop: ScreensharingSource = {
-		id: 'entire-desktop:0:0',
-		name: screens.length > 1 ? 'Все экраны' : 'Весь экран',
-		icon: null,
-		thumbnail: null,
-	}
-
-	// Wayland uses the system picker via PipeWire to select the source.
-	// Thus, only the selected source is available, and the custom entire-desktop option is neither supported nor needed.
-	// On macOS the entire-desktop captures only the primary screen and capturing system audio crashes audio (microphone).
-	// TODO: use the system picker on macOS Sonoma and later
-	sources.value = window.systemInfo.isWayland || window.systemInfo.isMac ? [...screens, ...windows] : [...screens, entireDesktop, ...windows]
+	sources.value = [...screens, ...windows]
 
 	// Preselect the first media source if any
 	if (!selectedSourceId.value) {

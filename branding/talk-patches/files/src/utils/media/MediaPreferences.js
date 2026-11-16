@@ -26,4 +26,6 @@ export class MediaPreferences {
 	setMicrophoneVolume(value) { return this.write(this.key('microphone'), value, 100) }
 	getParticipantVolume(actor) { return this.read(this.key('participant', actor), 200) }
 	setParticipantVolume(actor, value) { return this.write(this.key('participant', actor), value, 200) }
+	getScreenVolume(actor) { return this.read(this.key('screen', actor), 200) }
+	setScreenVolume(actor, value) { return this.write(this.key('screen', actor), value, 200) }
 }

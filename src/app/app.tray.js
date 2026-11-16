@@ -16,6 +16,14 @@ app.on('before-quit', () => {
 	isAppQuitting = true
 })
 
+// Explicit Quit must close every Talk window even if a call or dialog vetoes unload.
+// Ordinary window close retains its existing hide-to-tray and unload behavior.
+app.on('web-contents-created', (_event, contents) => {
+	contents.on('will-prevent-unload', event => {
+		if (isAppQuitting) event.preventDefault()
+	})
+})
+
 /**
  * Setup tray with an icon that provides a context menu.
  *

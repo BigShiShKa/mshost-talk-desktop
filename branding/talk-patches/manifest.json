@@ -58,6 +58,14 @@
         {
           "find": "\t\t<NcRadioGroup\n",
           "replace": "\t\t<label class=\"mshost-microphone-volume\">\n\t\t\tГромкость микрофона: {{ microphoneVolume }}%\n\t\t\t<input type=\"range\" min=\"0\" max=\"100\" step=\"1\" :value=\"microphoneVolume\" aria-label=\"Громкость микрофона\" @input=\"updateMicrophoneVolume\">\n\t\t\t<button type=\"button\" @click=\"microphoneVolume = setMicrophoneVolume(100)\">Сбросить к 100%</button>\n\t\t</label>\n\t\t<NcRadioGroup\n"
+        },
+        {
+          "find": "\t\t<label class=\"mshost-microphone-volume\">\n\t\t\tГромкость микрофона: {{ microphoneVolume }}%\n\t\t\t<input type=\"range\" min=\"0\" max=\"100\" step=\"1\" :value=\"microphoneVolume\" aria-label=\"Громкость микрофона\" @input=\"updateMicrophoneVolume\">\n\t\t\t<button type=\"button\" @click=\"microphoneVolume = setMicrophoneVolume(100)\">Сбросить к 100%</button>\n\t\t</label>",
+          "replace": "\t\t<label class=\"mshost-microphone-volume\">\n\t\t\t<span>Громкость микрофона</span>\n\t\t\t<input type=\"range\" min=\"0\" max=\"100\" step=\"1\" :value=\"microphoneVolume\" aria-label=\"Громкость микрофона\" @input=\"updateMicrophoneVolume\">\n\t\t\t<output>{{ microphoneVolume }}%</output>\n\t\t</label>"
+        },
+        {
+          "find": ".audio-dialog {",
+          "replace": ".mshost-microphone-volume {\n\tdisplay: grid;\n\tgrid-template-columns: auto minmax(0, 1fr) 4ch;\n\talign-items: center;\n\tgap: 12px;\n\tmin-height: var(--default-clickable-area);\n\tmargin-block-end: 12px;\n\n\tinput {\n\t\twidth: 100%;\n\t\tmin-width: 0;\n\t\tmargin: 0;\n\t}\n\n\toutput {\n\t\ttext-align: end;\n\t\tfont-variant-numeric: tabular-nums;\n\t}\n}\n\n.audio-dialog {"
         }
       ]
     },
@@ -88,6 +96,30 @@
         {
           "find": "\t_setAudioElement(id, stream, mute = false) {",
           "replace": "\t_setAudioElement(id, stream, mute = false) {\n\t\tthis._voiceGains.get(id)?.destroy()\n\t\tthis._voiceGains.delete(id)\n\t\tif (stream?.getAudioTracks().length && id.endsWith('-stream')) {\n\t\t\tconst voice = new ParticipantVoiceGain(stream)\n\t\t\tthis._voiceGains.set(id, voice)\n\t\t\tstream = voice.stream\n\t\t\tthis._updateVoiceVolumes()\n\t\t}"
+        },
+        {
+          "find": "mediaPreferences, PARTICIPANT_VOLUME_EVENT }",
+          "replace": "mediaPreferences, PARTICIPANT_VOLUME_EVENT, SCREEN_VOLUME_EVENT }"
+        },
+        {
+          "find": "this._voiceGains.get(model.get('peerId') + '-stream')?.setVolume(mediaPreferences().getParticipantVolume(actor))",
+          "replace": "this._voiceGains.get(model.get('peerId') + '-stream')?.setVolume(mediaPreferences().getParticipantVolume(actor))\n\t\t\tthis._voiceGains.get(model.get('peerId') + '-screen')?.setVolume(mediaPreferences().getScreenVolume(actor))"
+        },
+        {
+          "find": "window.addEventListener(PARTICIPANT_VOLUME_EVENT, this._updateVoiceVolumes)",
+          "replace": "window.addEventListener(PARTICIPANT_VOLUME_EVENT, this._updateVoiceVolumes)\n\twindow.addEventListener(SCREEN_VOLUME_EVENT, this._updateVoiceVolumes)"
+        },
+        {
+          "find": "window.removeEventListener(PARTICIPANT_VOLUME_EVENT, this._updateVoiceVolumes)",
+          "replace": "window.removeEventListener(PARTICIPANT_VOLUME_EVENT, this._updateVoiceVolumes)\n\t\twindow.removeEventListener(SCREEN_VOLUME_EVENT, this._updateVoiceVolumes)"
+        },
+        {
+          "find": "\t\tthis._voiceGains.get(id)?.destroy()\n\t\tthis._voiceGains.delete(id)\n\t\tif (stream?.getAudioTracks().length && id.endsWith('-stream')) {\n\t\t\tconst voice = new ParticipantVoiceGain(stream)\n\t\t\tthis._voiceGains.set(id, voice)\n\t\t\tstream = voice.stream\n\t\t\tthis._updateVoiceVolumes()\n\t\t}",
+          "replace": "\t\tstream = this._volumeStream(id, stream)"
+        },
+        {
+          "find": "\t_setAudioNode(id, stream, mute = false) {",
+          "replace": "\t_volumeStream(id, stream) {\n\t\tthis._voiceGains.get(id)?.destroy()\n\t\tthis._voiceGains.delete(id)\n\t\tif (stream?.getAudioTracks().length) {\n\t\t\tconst gain = new ParticipantVoiceGain(stream)\n\t\t\tthis._voiceGains.set(id, gain)\n\t\t\tthis._updateVoiceVolumes()\n\t\t\treturn gain.stream\n\t\t}\n\t\treturn stream\n\t},\n\n\t_setAudioNode(id, stream, mute = false) {\n\t\tstream = this._volumeStream(id, stream)"
         }
       ]
     },
@@ -194,6 +226,22 @@
         {
           "find": "async joinCallAutomatically(targetToken, prevToken = this.token) {\n\t\t\tif (this.isInCall) {",
           "replace": "async joinCallAutomatically(targetToken, prevToken = activeCallState.token || this.token) {\n\t\t\tif (this.isInCall || activeCallState.token) {"
+        },
+        {
+          "find": "\t\t\t<ActiveCallHost v-if=\"activeCallState.token\" :key=\"activeCallState.token\" :token=\"activeCallState.token\" :expanded=\"activeCallState.token === token\" />\n\t\t\t<router-view v-show=\"!activeCallState.token || activeCallState.token !== token\" />",
+          "replace": "\t\t\t<div class=\"mshost-call-layout\">\n\t\t\t\t<ActiveCallHost v-if=\"activeCallState.token\" :key=\"activeCallState.token\" :token=\"activeCallState.token\" :expanded=\"activeCallState.token === token\" />\n\t\t\t\t<div v-show=\"!activeCallState.token || activeCallState.token !== token\" class=\"mshost-call-route\">\n\t\t\t\t\t<router-view />\n\t\t\t\t</div>\n\t\t\t</div>"
+        },
+        {
+          "find": ".content {",
+          "replace": ".mshost-call-layout {\n\tdisplay: flex;\n\tflex-direction: column;\n\theight: 100%;\n\tmin-height: 0;\n\toverflow: hidden;\n}\n\n.mshost-call-route {\n\tflex: 1 1 0;\n\tmin-height: 0;\n\toverflow: hidden;\n}\n\n.content {"
+        },
+        {
+          "find": "leaveConversationSync(this.token)",
+          "replace": "leaveConversationSync(activeCallState.token || this.token)"
+        },
+        {
+          "find": "if (this.token) {\n\t\t\t\tSessionStorage.removeItem('joined_conversation')",
+          "replace": "if (activeCallState.token || this.token) {\n\t\t\t\tSessionStorage.removeItem('joined_conversation')"
         }
       ]
     },
@@ -486,6 +534,34 @@
     {
       "path": "src/utils/media/pipeline/MicrophoneGain.js",
       "source": "files/src/utils/media/pipeline/MicrophoneGain.js"
+    },
+    {
+      "path": "src/components/TopBar/TopBarMediaControls.vue",
+      "sha256": "7d659dc98e6f78e822a593608393c7a4b0840a142c35de47d7332015d2adf2e9",
+      "edits": [
+        {
+          "find": "\t\t<NcActions\n\t\t\tv-if=\"isScreensharing\"\n\t\t\tid=\"screensharing-button\"\n\t\t\tv-model:open=\"screenSharingMenuOpen\"\n\t\t\t:title=\"screenSharingButtonTitle\"\n\t\t\tvariant=\"error\"\n\t\t\t:aria-label=\"screenSharingButtonAriaLabel\"\n\t\t\t:class=\"screenSharingButtonClass\"\n\t\t\tclass=\"app-navigation-entry-utils-menu-button\"\n\t\t\t:boundariesElement=\"boundaryElement\"\n\t\t\t:disabled=\"!isScreensharingAllowed\">\n\t\t\t<template #icon>\n\t\t\t\t<IconMonitorOff :size=\"20\" />\n\t\t\t</template>\n\t\t\t<!-- Actions -->\n\t\t\t<NcActionButton closeAfterClick @click=\"showScreen\">\n\t\t\t\t<template #icon>\n\t\t\t\t\t<IconMonitor :size=\"20\" />\n\t\t\t\t</template>\n\t\t\t\t{{ t('spreed', 'Show your screen') }}\n\t\t\t</NcActionButton>\n\t\t\t<NcActionButton closeAfterClick @click=\"stopScreen\">\n\t\t\t\t<template #icon>\n\t\t\t\t\t<IconMonitorOff :size=\"20\" />\n\t\t\t\t</template>\n\t\t\t\t{{ t('spreed', 'Stop screensharing') }}\n\t\t\t</NcActionButton>\n\t\t</NcActions>",
+          "replace": "\t\t<NcButton\n\t\t\tv-if=\"isScreensharing\"\n\t\t\tid=\"screensharing-button\"\n\t\t\t:title=\"t('spreed', 'Stop screensharing')\"\n\t\t\t:aria-label=\"t('spreed', 'Stop screensharing')\"\n\t\t\tvariant=\"error\"\n\t\t\t:class=\"screenSharingButtonClass\"\n\t\t\t@click.stop=\"stopScreen\">\n\t\t\t<template #icon><IconMonitorOff :size=\"20\" /></template>\n\t\t</NcButton>"
+        }
+      ]
+    },
+    {
+      "path": "src/components/CallView/shared/ScreenShare.vue",
+      "sha256": "7b8164154eea95a0b2b001f63a1a6e1e7652b93907f0772e49588783f2a0e1c8",
+      "edits": [
+        {
+          "find": "<script>",
+          "replace": "<script>\nimport { openParticipantVolume } from '../../../utils/media/openParticipantVolume.js'"
+        },
+        {
+          "find": "\t\tclass=\"screenContainer\"",
+          "replace": "\t\tclass=\"screenContainer\"\n\t\t@contextmenu=\"showScreenVolume($event)\""
+        },
+        {
+          "find": "\tmethods: {",
+          "replace": "\tmethods: {\n\t\tshowScreenVolume(event) { if (this.callParticipantModel) openParticipantVolume(event, this.callParticipantModel.attributes, this.token, 'screen') },"
+        }
+      ]
     }
   ]
 }

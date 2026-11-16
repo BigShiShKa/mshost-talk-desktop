@@ -21,7 +21,7 @@ export async function captureDesktopMedia(value: ScreenShareSelection | { source
 		const dimensions = await captureDimensions(stream)
 		signal?.throwIfAborted()
 		await video.applyConstraints(profileConstraints(selection.profile, dimensions.width, dimensions.height))
-		video.contentHint = 'motion'
+		video.contentHint = 'detail'
 		if (selection.audioMode !== 'none') {
 			const audio = await createApplicationAudio({ sourceId: selection.sourceId, audioMode: selection.audioMode }, video, signal)
 			stream.addTrack(audio.track)

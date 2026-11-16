@@ -9,7 +9,6 @@ import type { ScreensharingSource } from './screensharing.types.ts'
 import { t } from '@nextcloud/l10n'
 import IconApplicationOutline from 'vue-material-design-icons/ApplicationOutline.vue'
 import IconMonitor from 'vue-material-design-icons/Monitor.vue'
-import IconVolumeHigh from 'vue-material-design-icons/VolumeHigh.vue'
 import DesktopMediaSourcePreviewLive from './DesktopMediaSourcePreviewLive.vue'
 
 defineProps<{
@@ -54,8 +53,7 @@ const emit = defineEmits<{
 				alt=""
 				:src="source.icon"
 				class="capture-source__caption-icon">
-			<IconVolumeHigh v-else-if="source.id.startsWith('entire-desktop:')" :size="16" />
-			<IconMonitor v-else-if="source.id.startsWith('screen:')" :size="16" />
+			<IconMonitor v-else-if="source.id.startsWith('screen:') || source.id.startsWith('entire-desktop:')" :size="16" />
 			<IconApplicationOutline v-else-if="source.id.startsWith('window:')" :size="16" />
 			<span class="capture-source__caption-text">{{ source.name }}</span>
 		</span>

@@ -33,9 +33,9 @@ async function leave() { await store.dispatch('leaveCall', { token: props.token,
 	</section>
 </template>
 <style scoped>
-.mshost-active-call { flex: 0 0 auto; }
+.mshost-active-call { flex: 0 0 auto; min-width: 0; }
 .mshost-active-call--expanded { flex: 1 1 auto; height: 100%; min-height: 0; }
 .mshost-active-call__view { height: 100%; display: flex; flex-direction: column; min-height: 0; }
-.mshost-active-call__bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 16px; background: var(--color-primary-element-light); }
-.mshost-active-call__bar strong { margin-inline-end: auto; }
+.mshost-active-call__bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 60px; padding: 8px 16px; padding-inline-start: calc(var(--default-clickable-area, 44px) + 2 * var(--app-navigation-padding, 8px)); background: var(--color-primary-element-light); }
+.mshost-active-call__bar strong { flex: 1 1 160px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 </style>

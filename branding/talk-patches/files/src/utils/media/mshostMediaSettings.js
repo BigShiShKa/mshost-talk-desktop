@@ -6,6 +6,7 @@ import { MediaPreferences } from './MediaPreferences.js'
 
 export const MICROPHONE_VOLUME_EVENT = 'mshost-microphone-volume'
 export const PARTICIPANT_VOLUME_EVENT = 'mshost-participant-volume'
+export const SCREEN_VOLUME_EVENT = 'mshost-screen-volume'
 
 export function mediaPreferences() {
 	return new MediaPreferences(BrowserStorage, window.location.origin, getCurrentUser()?.uid ?? 'guest')
@@ -18,5 +19,10 @@ export function setMicrophoneVolume(value) {
 export function setParticipantVolume(actor, value) {
 	const percent = mediaPreferences().setParticipantVolume(actor, value)
 	window.dispatchEvent(new CustomEvent(PARTICIPANT_VOLUME_EVENT))
+	return percent
+}
+export function setScreenVolume(actor, value) {
+	const percent = mediaPreferences().setScreenVolume(actor, value)
+	window.dispatchEvent(new CustomEvent(SCREEN_VOLUME_EVENT))
 	return percent
 }

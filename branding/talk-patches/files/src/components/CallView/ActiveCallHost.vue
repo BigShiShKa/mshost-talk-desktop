@@ -8,6 +8,7 @@ import { useActorStore } from '../../stores/actor.ts'
 import { ACTIVE_CALL_TOKEN } from '../../stores/activeCall.js'
 import { localMediaModel } from '../../utils/webrtc/index.js'
 import CallView from './CallView.vue'
+import TopBar from '../TopBar/TopBar.vue'
 const props = defineProps({ token: { type: String, required: true }, expanded: Boolean })
 provide(ACTIVE_CALL_TOKEN, toRef(props, 'token'))
 const store = useStore()
@@ -28,13 +29,13 @@ async function leave() { await store.dispatch('leaveCall', { token: props.token,
 			<button type="button" @click="router.push({ name: 'conversation', params: { token } })">Вернуться в звонок</button>
 			<button type="button" @click="leave">Завершить звонок</button>
 		</div>
-		<div v-show="expanded" class="mshost-active-call__view"><CallView :token="token" /></div>
+		<div v-show="expanded" class="mshost-active-call__view"><TopBar :isInCall="true" /><CallView :token="token" /></div>
 	</section>
 </template>
 <style scoped>
 .mshost-active-call { flex: 0 0 auto; }
 .mshost-active-call--expanded { flex: 1 1 auto; height: 100%; min-height: 0; }
-.mshost-active-call__view { height: 100%; }
+.mshost-active-call__view { height: 100%; display: flex; flex-direction: column; min-height: 0; }
 .mshost-active-call__bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 16px; background: var(--color-primary-element-light); }
 .mshost-active-call__bar strong { margin-inline-end: auto; }
 </style>

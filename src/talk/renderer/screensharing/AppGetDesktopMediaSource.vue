@@ -18,7 +18,7 @@ let promiseWithResolvers: PromiseWithResolvers<ScreenShareSelection | { sourceId
  * @param sourceId - Selected screensharing sourceID
  */
 function handlePrompt(selection: ScreenShareSelection | '') {
-	promiseWithResolvers!.resolve(selection === '' ? { sourceId: '' } : selection)
+	promiseWithResolvers?.resolve(selection === '' ? { sourceId: '' } : selection)
 	promiseWithResolvers = null
 	showDialog.value = false
 }
@@ -28,13 +28,17 @@ function handlePrompt(selection: ScreenShareSelection | '') {
  *
  * @return sourceId of the selected mediaSource or an empty string if canceled
  */
-function promptDesktopMediaSource() {
+async function promptDesktopMediaSource(signal?: AbortSignal) {
+	signal?.throwIfAborted()
 	if (promiseWithResolvers) {
 		return promiseWithResolvers.promise
 	}
 	showDialog.value = true
 	promiseWithResolvers = Promise.withResolvers()
-	return promiseWithResolvers.promise
+	const abort = () => handlePrompt('')
+	signal?.addEventListener('abort', abort, { once: true })
+	try { return await promiseWithResolvers.promise }
+	finally { signal?.removeEventListener('abort', abort) }
 }
 
 defineExpose({ promptDesktopMediaSource })

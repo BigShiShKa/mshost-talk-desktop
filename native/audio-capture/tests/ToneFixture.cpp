@@ -21,5 +21,14 @@ int wmain(int argc, wchar_t** argv) {
     for (size_t frame = 0; frame < samples.size() / 2; ++frame) samples[frame * 2] = samples[frame * 2 + 1] = static_cast<short>(600 * sin(2 * 3.141592653589793 * frequency * frame / 48000));
     WAVEHDR header{}; header.lpData = reinterpret_cast<LPSTR>(samples.data()); header.dwBufferLength = static_cast<DWORD>(samples.size() * sizeof(short));
     waveOutPrepareHeader(output, &header, sizeof(header)); waveOutWrite(output, &header, sizeof(header));
-    Sleep(11000); waveOutReset(output); waveOutUnprepareHeader(output, &header, sizeof(header)); waveOutClose(output); DestroyWindow(window);
+    for (int tick = 0; tick < 110; ++tick) {
+        DWORD available = 0;
+        if (PeekNamedPipe(GetStdHandle(STD_INPUT_HANDLE), nullptr, 0, nullptr, &available, nullptr) && available) {
+            char command[64]{}; DWORD read = 0;
+            ReadFile(GetStdHandle(STD_INPUT_HANDLE), command, sizeof(command) - 1, &read, nullptr);
+            if (command[0] == 'p') waveOutPause(output);
+        }
+        Sleep(100);
+    }
+    waveOutReset(output); waveOutUnprepareHeader(output, &header, sizeof(header)); waveOutClose(output); DestroyWindow(window);
 }

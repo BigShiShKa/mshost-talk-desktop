@@ -13,7 +13,7 @@ import { promisify } from 'node:util'
 import { assertCaptureSender, captureArguments } from './audioCapture.policy.ts'
 import { CaptureAudioBuffer } from './audioCapture.protocol.ts'
 const execute = promisify(execFile)
-const trusted = new Map<number, { window: BrowserWindow, url: string }>()
+const trusted = new Map<number, { window: BrowserWindow, url: string, generation: number }>()
 const snapshots = new Map<number, Map<string, CaptureSourceIdentity>>()
 type Capture = { owner: number, child: ChildProcessWithoutNullStreams, buffer: CaptureAudioBuffer, ended: boolean, error?: string }
 const captures = new Map<string, Capture>()
@@ -23,6 +23,7 @@ const helperPath = () => app.isPackaged ? path.join(process.resourcesPath, 'MSHo
 function authorize(event: IpcMainInvokeEvent) {
 	const registration = trusted.get(event.sender.id)
 	assertCaptureSender(!!registration && !registration.window.isDestroyed(), event.senderFrame === event.sender.mainFrame, event.senderFrame?.url ?? '', registration?.url ?? 'about:blank')
+	return registration!
 }
 function stopCapture(id: string) {
 	const entry = captures.get(id)
@@ -37,8 +38,12 @@ function stopCapture(id: string) {
 function stopOwner(owner: number) { for (const [id, entry] of captures) if (entry.owner === owner) stopCapture(id) }
 export function registerAudioCaptureWindow(window: BrowserWindow, url: string) {
 	const id = window.webContents.id
-	trusted.set(id, { window, url })
-	window.webContents.on('will-navigate', () => { stopOwner(id); snapshots.delete(id) })
+	const registration = { window, url, generation: 0 }
+	trusted.set(id, registration)
+	const invalidate = () => { registration.generation++; stopOwner(id); snapshots.delete(id) }
+	window.webContents.on('will-navigate', invalidate)
+	window.webContents.on('did-start-navigation', (_event, _url, inPlace, mainFrame) => { if (mainFrame && !inPlace) invalidate() })
+	window.webContents.on('render-process-gone', invalidate)
 	window.webContents.once('destroyed', () => { stopOwner(id); snapshots.delete(id); trusted.delete(id) })
 }
 async function support() {
@@ -71,14 +76,16 @@ export async function rememberAudioCaptureSources(event: IpcMainInvokeEvent, sou
 export function setupAudioCaptureIPC() {
 	ipcMain.handle('audioCapture:support', async event => { authorize(event); return support() })
 	ipcMain.handle('audioCapture:start', async (event, selection: AudioCaptureSelection) => {
-		authorize(event)
+		const registration = authorize(event)
+		const generation = registration.generation
+		const stillCurrent = () => { authorize(event); if (registration.generation !== generation) throw new Error('Audio capture was cancelled') }
 		if (starting.has(event.sender.id)) throw new Error('Audio capture is already starting')
 		const args = captureArguments(selection?.sourceId, selection?.audioMode, snapshots.get(event.sender.id) ?? new Map(), process.pid)
 		starting.add(event.sender.id)
 		const id = randomUUID()
 		try {
 			if (!(await support()).supported) throw new Error('Selective audio capture is unsupported')
-			authorize(event)
+			stillCurrent()
 			stopOwner(event.sender.id)
 			const child = spawn(helperPath(), args, { windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] })
 			const entry: Capture = { owner: event.sender.id, child, buffer: new CaptureAudioBuffer(), ended: false }
@@ -93,7 +100,7 @@ export function setupAudioCaptureIPC() {
 				child.once('error', () => { entry.ended = true; entry.error = 'AUDIO_CAPTURE_START_FAILED'; clearTimeout(timer); reject(new Error(entry.error)) })
 				child.once('close', code => { entry.ended = true; if (code) entry.error = `AUDIO_CAPTURE_EXIT_${code}`; clearTimeout(timer); if (!entry.buffer.ready) reject(new Error('Application audio source is unavailable')) })
 			})
-			authorize(event)
+			stillCurrent()
 			if (!captures.has(id)) throw new Error('Audio capture was cancelled')
 			return { captureId: id, sampleRate: 48000, channels: 2 }
 		} catch (error) { stopCapture(id); throw error }
@@ -110,6 +117,11 @@ export function setupAudioCaptureIPC() {
 		const entry = captures.get(id)
 		if (entry && entry.owner !== event.sender.id) throw new Error('Unknown audio capture')
 		stopCapture(id)
+	})
+	ipcMain.handle('audioCapture:cancel', event => {
+		const registration = authorize(event)
+		registration.generation++
+		stopOwner(event.sender.id)
 	})
 	app.on('before-quit', () => { for (const id of captures.keys()) stopCapture(id) })
 }

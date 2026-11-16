@@ -7,3 +7,16 @@ export function conversationTransition(from, to, activeCallToken) {
 export function navigateAfterCallEnd(viewedToken, endedToken, voiceRoom) {
 	return !!voiceRoom && viewedToken === endedToken
 }
+/** Server-requested call transfers deliberately move signaling, unlike chat browsing. */
+export async function transferConversation(state, target, operations) {
+	const previous = state.token
+	if (previous === target) return operations.navigate(target)
+	await operations.prepare(target, previous)
+	if (!previous) return operations.navigate(target)
+	state.transferTarget = target
+	try {
+		await operations.leave(previous)
+		await operations.join(target)
+		await operations.navigate(target)
+	} finally { state.transferTarget = null }
+}

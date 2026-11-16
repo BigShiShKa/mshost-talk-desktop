@@ -24,6 +24,18 @@
         {
           "find": "LocalMedia.prototype.stop = function() {",
           "replace": "LocalMedia.prototype.stop = function() {\n\twindow.removeEventListener(MICROPHONE_VOLUME_EVENT, this._updateMicrophoneGain)"
+        },
+        {
+          "find": "LocalMedia.prototype.startScreenShare = function(mode, constraints, cb) {\n\tconst self = this",
+          "replace": "LocalMedia.prototype.startScreenShare = function(mode, constraints, cb) {\n\tconst self = this\n\tthis._screenShareAbort?.abort()\n\tconst controller = this._screenShareAbort = new AbortController()"
+        },
+        {
+          "find": "getScreenMedia(mode, constraints, function(err, stream) {",
+          "replace": "getScreenMedia(mode, { ...constraints, mshostAbortSignal: controller.signal }, function(err, stream) {\n\t\tif (controller.signal.aborted || self._screenShareAbort !== controller) {\n\t\t\tstream?.getTracks().forEach(track => track.stop())\n\t\t\tif (cb) cb(new DOMException('Демонстрация отменена', 'AbortError'))\n\t\t\treturn\n\t\t}"
+        },
+        {
+          "find": "LocalMedia.prototype.stopScreenShare = function() {\n\tconst self = this",
+          "replace": "LocalMedia.prototype.stopScreenShare = function() {\n\tconst self = this\n\tthis._screenShareAbort?.abort()\n\tthis._screenShareAbort = null"
         }
       ]
     },
@@ -162,6 +174,26 @@
         {
           "find": "\twatch: {",
           "replace": "\twatch: {\n\t\t'activeCallState.token': async function(token, previous) {\n\t\t\tif (!token && previous && this.token && this.token !== previous) {\n\t\t\t\tawait this.$store.dispatch('leaveConversation', { token: previous })\n\t\t\t\tawait this.$store.dispatch('joinConversation', { token: this.token })\n\t\t\t}\n\t\t},"
+        },
+        {
+          "find": "import { conversationTransition } from './utils/activeCallPolicy.js'",
+          "replace": "import { conversationTransition, transferConversation } from './utils/activeCallPolicy.js'"
+        },
+        {
+          "find": "activeCallState.token)\n\t\t\tif (this.isNextcloudTalkHashDirty)",
+          "replace": "(activeCallState.token || activeCallState.transferTarget))\n\t\t\tif (this.isNextcloudTalkHashDirty)"
+        },
+        {
+          "find": "if (!token && previous && this.token && this.token !== previous) {",
+          "replace": "if (!token && previous && !this.activeCallState.transferTarget && this.token && this.token !== previous) {"
+        },
+        {
+          "find": "\t\t\tawait this.joinCallAutomatically(params.token)\n\n\t\t\tthis.skipLeaveWarning = true\n\t\t\tthis.$router.push({ name: 'conversation', params: { token: params.token } })",
+          "replace": "\t\t\tawait transferConversation(activeCallState, params.token, {\n\t\t\t\tprepare: (target, previous) => this.joinCallAutomatically(target, previous || this.token),\n\t\t\t\tleave: token => this.$store.dispatch('leaveConversation', { token }),\n\t\t\t\tjoin: token => this.$store.dispatch('joinConversation', { token }),\n\t\t\t\tnavigate: token => { this.skipLeaveWarning = true; return this.$router.push({ name: 'conversation', params: { token } }) },\n\t\t\t})"
+        },
+        {
+          "find": "async joinCallAutomatically(targetToken, prevToken = this.token) {\n\t\t\tif (this.isInCall) {",
+          "replace": "async joinCallAutomatically(targetToken, prevToken = activeCallState.token || this.token) {\n\t\t\tif (this.isInCall || activeCallState.token) {"
         }
       ]
     },
@@ -180,6 +212,10 @@
         {
           "find": "function handleDirectCall(routeToken: string) {",
           "replace": "function handleDirectCall(routeToken: string) {\n\tif (activeCallState.token) return"
+        },
+        {
+          "find": "<TopBar v-if=\"!isInExternalCall\"",
+          "replace": "<TopBar v-if=\"!isInExternalCall && !isInCall\""
         }
       ]
     },
@@ -193,7 +229,7 @@
         },
         {
           "find": "setInCall(state, { token, sessionId, flags }) {",
-          "replace": "setInCall(state, { token, sessionId, flags }) {\n\t\tif (flags === PARTICIPANT.CALL_FLAG.DISCONNECTED) endActiveCall(token)"
+          "replace": "setInCall(state, { token, sessionId, flags }) {\n\t\tif (flags === PARTICIPANT.CALL_FLAG.DISCONNECTED) endActiveCall(token); else startActiveCall(token)"
         },
         {
           "find": "const actualFlags = await joinCall(token, flags, silent, recordingConsent, silentFor, options)",
@@ -347,7 +383,7 @@
         },
         {
           "find": "this._tokenStore = useTokenStore(pinia)",
-          "replace": "const viewedTokenStore = useTokenStore(pinia)\n\tthis._tokenStore = { get token() { return activeCallState.token || viewedTokenStore.token } }"
+          "replace": "const viewedTokenStore = useTokenStore(pinia)\n\tthis._tokenStore = { get token() { return activeCallState.token || viewedTokenStore.token }, get currentConversationIsJoined() { return viewedTokenStore.currentConversationIsJoined } }"
         }
       ]
     },
@@ -411,7 +447,7 @@
       "edits": [
         {
           "find": "\tif (IS_DESKTOP) {\n\t\treturn window.OCA.Talk.Desktop.getDesktopMediaSource()\n\t\t\t.then(({ sourceId }) => {\n\t\t\t\tif (!sourceId) {\n\t\t\t\t\t// User canceled\n\t\t\t\t\tconst error = new Error('NavigatorUserMediaError')\n\t\t\t\t\terror.name = 'PERMISSION_DENIED'\n\t\t\t\t\tthrow error\n\t\t\t\t}\n\n\t\t\t\t// Special case for sharing all the screens with desktop audio in Electron\n\t\t\t\t// In this case, it must have exactly these constraints\n\t\t\t\t// \"entire-desktop:0:0\" is a custom sourceId for this specific case\n\t\t\t\tconst constraints = (sourceId === 'entire-desktop:0:0')\n\t\t\t\t\t? {\n\t\t\t\t\t\t\taudio: {\n\t\t\t\t\t\t\t\tmandatory: {\n\t\t\t\t\t\t\t\t\tchromeMediaSource: 'desktop',\n\t\t\t\t\t\t\t\t},\n\t\t\t\t\t\t\t},\n\t\t\t\t\t\t\tvideo: {\n\t\t\t\t\t\t\t\tmandatory: {\n\t\t\t\t\t\t\t\t\tchromeMediaSource: 'desktop',\n\t\t\t\t\t\t\t\t},\n\t\t\t\t\t\t\t},\n\t\t\t\t\t\t}\n\t\t\t\t\t: {\n\t\t\t\t\t\t\taudio: false,\n\t\t\t\t\t\t\tvideo: {\n\t\t\t\t\t\t\t\tmandatory: {\n\t\t\t\t\t\t\t\t\tchromeMediaSource: 'desktop',\n\t\t\t\t\t\t\t\t\tchromeMediaSourceId: sourceId,\n\t\t\t\t\t\t\t\t},\n\t\t\t\t\t\t\t},\n\t\t\t\t\t\t}\n\t\t\t\treturn navigator.mediaDevices.getUserMedia(constraints)\n\t\t\t})\n\t\t\t.then((stream) => callback(null, stream))\n\t\t\t.catch((error) => callback(error))\n",
-          "replace": "\tif (IS_DESKTOP) {\n\t\treturn window.OCA.Talk.Desktop.getDesktopMediaSource()\n\t\t\t.then(selection => window.OCA.Talk.Desktop.captureDesktopMedia(selection))\n\t\t\t.then(stream => callback(null, stream))\n\t\t\t.catch(error => callback(error))\n"
+          "replace": "\tif (IS_DESKTOP) {\n\t\tconst signal = constraints?.mshostAbortSignal\n\t\treturn window.OCA.Talk.Desktop.getDesktopMediaSource(signal)\n\t\t\t.then(selection => window.OCA.Talk.Desktop.captureDesktopMedia(selection, signal))\n\t\t\t.then(stream => callback(null, stream))\n\t\t\t.catch(error => callback(error))\n"
         }
       ]
     },

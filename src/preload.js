@@ -101,6 +101,7 @@ const TALK_DESKTOP = {
 	startAudioCapture: (selection) => ipcRenderer.invoke('audioCapture:start', selection),
 	readAudioCapture: (captureId) => ipcRenderer.invoke('audioCapture:read', captureId),
 	stopAudioCapture: (captureId) => ipcRenderer.invoke('audioCapture:stop', captureId),
+	cancelAudioCapture: () => ipcRenderer.invoke('audioCapture:cancel'),
 	/**
 	 * Relaunch an entire application
 	 */

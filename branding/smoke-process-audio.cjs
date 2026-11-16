@@ -63,11 +63,17 @@ async function main() {
 		// not be rejected as capturing our own application tree.
 		const included = await capture(['--capture', 'application', a.identity.handle, String(a.identity.pid), String(b.identity.pid), a.identity.created])
 		const excluded = await capture(['--capture', 'system-excluding-talk', '0', '0', String(a.identity.pid), '0'])
+		// System-excluding mode intentionally includes real background applications.
+		// Pause only our synthetic source to measure unrelated energy at its frequency.
+		a.child.stdin.write('pause')
+		await wait(150)
+		const background = await capture(['--capture', 'system-excluding-talk', '0', '0', String(a.identity.pid), '0'])
+		console.log('Process loopback tone magnitudes:', JSON.stringify({ included, excluded, background }))
 		assert(included.at440 > 0.001, 'selected application tone must be captured')
 		assert(included.at880 < included.at440 * 0.1, 'other application must not leak into selected application audio')
 		assert(excluded.at880 > 0.001, 'excluding one process must keep other application audio')
-		assert(excluded.at440 < excluded.at880 * 0.1, 'excluded process audio must not leak')
-		const result = { passed: true, included, excluded, scope: 'Two synthetic tone processes; real Windows process loopback; no microphone, call or user audio saved' }
+		assert(excluded.at440 - background.at440 < included.at440 * 0.1, 'excluded synthetic process must not add its tone above unrelated system background')
+		const result = { passed: true, included, excluded, background, scope: 'Two synthetic tone processes with paused-source background control; real Windows process loopback; no microphone, call or user audio saved' }
 		fs.writeFileSync(resultFile, JSON.stringify(result, null, 2))
 		console.log('PASS:', JSON.stringify(result))
 	} finally { a?.child.kill(); b?.child.kill() }

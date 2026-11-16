@@ -14,12 +14,14 @@ let appGetDesktopMediaSourceInstance: InstanceType<typeof AppGetDesktopMediaSour
  *
  * @return sourceId of the selected mediaSource or an empty string if canceled
  */
-export async function getDesktopMediaSource() {
+export async function getDesktopMediaSource(signal?: AbortSignal) {
+	signal?.throwIfAborted()
 	if (!appGetDesktopMediaSourceInstance) {
 		const { default: AppGetDesktopMediaSource } = await import('./AppGetDesktopMediaSource.vue')
 		const container = document.body.appendChild(document.createElement('div'))
 		appGetDesktopMediaSourceInstance = createApp(AppGetDesktopMediaSource).mount(container) as InstanceType<typeof AppGetDesktopMediaSource>
 	}
 
-	return appGetDesktopMediaSourceInstance.promptDesktopMediaSource()
+	signal?.throwIfAborted()
+	return appGetDesktopMediaSourceInstance.promptDesktopMediaSource(signal)
 }

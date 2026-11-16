@@ -2,9 +2,9 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later */
 import type { AudioCaptureSelection, AudioCaptureStarted, AudioCaptureRead } from '../../../shared/audioCapture.types.ts'
 import { showError } from '@nextcloud/dialogs'
-export async function createApplicationAudio(selection: AudioCaptureSelection, videoTrack: MediaStreamTrack) {
-	const started: AudioCaptureStarted = await window.TALK_DESKTOP.startAudioCapture(selection)
-	const context = new AudioContext({ sampleRate: started.sampleRate })
+export async function createApplicationAudio(selection: AudioCaptureSelection, videoTrack: MediaStreamTrack, signal?: AbortSignal) {
+	let started: AudioCaptureStarted | undefined
+	let context: AudioContext | undefined
 	let stopped = false
 	let node: AudioWorkletNode | undefined
 	let destination: MediaStreamAudioDestinationNode | undefined
@@ -16,23 +16,32 @@ export async function createApplicationAudio(selection: AudioCaptureSelection, v
 		node?.port.postMessage({ stop: true })
 		node?.disconnect()
 		destination?.stream.getTracks().forEach(track => track.stop())
-		void context.close().catch(() => {})
-		void window.TALK_DESKTOP.stopAudioCapture(started.captureId).catch(() => {})
+		void context?.close().catch(() => {})
+		if (started) void window.TALK_DESKTOP.stopAudioCapture(started.captureId).catch(() => {})
 		videoTrack.removeEventListener('ended', stop)
+		signal?.removeEventListener('abort', abort)
 	}
+	const abort = () => { void window.TALK_DESKTOP.cancelAudioCapture().catch(() => {}); stop() }
 	try {
+		signal?.throwIfAborted()
+		signal?.addEventListener('abort', abort, { once: true })
+		const result: AudioCaptureStarted = await window.TALK_DESKTOP.startAudioCapture(selection)
+		started = result
+		if (stopped || signal?.aborted) { void window.TALK_DESKTOP.stopAudioCapture(result.captureId).catch(() => {}); throw new DOMException('Демонстрация отменена', 'AbortError') }
+		context = new AudioContext({ sampleRate: result.sampleRate })
 		await context.audioWorklet.addModule(new URL('./pcm.worklet.js', import.meta.url).href)
 		node = new AudioWorkletNode(context, 'mshost-pcm-source', { numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [2] })
 		destination = context.createMediaStreamDestination()
 		node.connect(destination)
 		await context.resume()
+		signal?.throwIfAborted()
 		const track = destination.stream.getAudioTracks()[0]
 		videoTrack.addEventListener('ended', stop)
 		async function poll() {
 			if (stopped) return
 			if (track.readyState === 'ended' || videoTrack.readyState === 'ended') { stop(); return }
 			try {
-				const result: AudioCaptureRead = await window.TALK_DESKTOP.readAudioCapture(started.captureId)
+				const result: AudioCaptureRead = await window.TALK_DESKTOP.readAudioCapture(started!.captureId)
 				if (stopped) return
 				if (result.ended) { showError('Передача звука приложения остановлена'); stop(); return }
 				if (result.data.length) {

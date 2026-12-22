@@ -120,6 +120,22 @@
         {
           "find": "\t_setAudioNode(id, stream, mute = false) {",
           "replace": "\t_volumeStream(id, stream) {\n\t\tthis._voiceGains.get(id)?.destroy()\n\t\tthis._voiceGains.delete(id)\n\t\tif (stream?.getAudioTracks().length) {\n\t\t\tconst gain = new ParticipantVoiceGain(stream)\n\t\t\tthis._voiceGains.set(id, gain)\n\t\t\tthis._updateVoiceVolumes()\n\t\t\treturn gain.stream\n\t\t}\n\t\treturn stream\n\t},\n\n\t_setAudioNode(id, stream, mute = false) {\n\t\tstream = this._volumeStream(id, stream)"
+        },
+        {
+          "find": "import ParticipantVoiceGain from '../media/ParticipantVoiceGain.js'",
+          "replace": "import ParticipantVoiceGain from '../media/ParticipantVoiceGain.js'\nimport { SCREEN_VIEWING_EVENT, isScreenWatched } from '../media/ScreenShareViewing.js'"
+        },
+        {
+          "find": "?.setVolume(mediaPreferences().getScreenVolume(actor))",
+          "replace": "?.setVolume(isScreenWatched(actor.token, model.get('peerId')) ? mediaPreferences().getScreenVolume(actor) : 0)"
+        },
+        {
+          "find": "\twindow.addEventListener(SCREEN_VOLUME_EVENT, this._updateVoiceVolumes)",
+          "replace": "\twindow.addEventListener(SCREEN_VOLUME_EVENT, this._updateVoiceVolumes)\n\twindow.addEventListener(SCREEN_VIEWING_EVENT, this._updateVoiceVolumes)"
+        },
+        {
+          "find": "\t\twindow.removeEventListener(SCREEN_VOLUME_EVENT, this._updateVoiceVolumes)",
+          "replace": "\t\twindow.removeEventListener(SCREEN_VOLUME_EVENT, this._updateVoiceVolumes)\n\t\twindow.removeEventListener(SCREEN_VIEWING_EVENT, this._updateVoiceVolumes)"
         }
       ]
     },
@@ -394,6 +410,26 @@
         {
           "find": "token: tokenStore.token,",
           "replace": "token: tokenStore.lastJoinedConversationToken || tokenStore.token,"
+        },
+        {
+          "find": "import { LocalStateBroadcasterMcu } from './LocalStateBroadcasterMcu.ts'",
+          "replace": "import { LocalStateBroadcasterMcu } from './LocalStateBroadcasterMcu.ts'\nimport { ScreenPreviewService } from '../media/ScreenPreviewService.js'"
+        },
+        {
+          "find": "let localStateBroadcaster",
+          "replace": "let screenPreviewService = null\nlet localStateBroadcaster"
+        },
+        {
+          "find": "\t\tlocalUserInCall = true",
+          "replace": "\t\tlocalUserInCall = true\n\t\tscreenPreviewService?.destroy()\n\t\tscreenPreviewService = new ScreenPreviewService({ webrtc, signaling, participants: callParticipantCollection, isInCall: () => localUserInCall })"
+        },
+        {
+          "find": "\t\tlocalUserInCall = false",
+          "replace": "\t\tlocalUserInCall = false\n\t\tscreenPreviewService?.destroy()\n\t\tscreenPreviewService = null"
+        },
+        {
+          "find": "export function destroyWebRtc() {",
+          "replace": "export function destroyWebRtc() {\n\tscreenPreviewService?.destroy()\n\tscreenPreviewService = null"
         }
       ]
     },
@@ -486,6 +522,42 @@
         {
           "find": "\tmethods: {",
           "replace": "\tmethods: {\n\t\topenMshostVolume(event) { openParticipantVolume(event, this.model.attributes, this.token) },"
+        },
+        {
+          "find": "import { t } from '@nextcloud/l10n'",
+          "replace": "import { t } from '@nextcloud/l10n'\nimport { emit } from '@nextcloud/event-bus'\nimport { getScreenJoinState, clearScreenJoinError, SCREEN_VIEWING_EVENT } from '../../../utils/media/ScreenShareViewing.js'"
+        },
+        {
+          "find": "\t\t\treturn this.model.attributes.screen",
+          "replace": "\t\t\treturn this.sharedData.screenVisible && this.model.attributes.screen"
+        },
+        {
+          "find": "\t\t<slot v-if=\"!hideBottomBar\" name=\"bottomBar\">",
+          "replace": "\t\t<div v-if=\"model.attributes.screen && !sharedData.screenVisible && !isPresenterOverlay\" class=\"mshost-screen-launcher\">\n\t\t\t<img v-if=\"model.attributes.screenPreview\" class=\"mshost-screen-preview\"\n\t\t\t\t:src=\"model.attributes.screenPreview.image\" alt=\"\" draggable=\"false\">\n\t\t\t<button type=\"button\" class=\"mshost-watch-screen\"\n\t\t\t:class=\"{ 'mshost-watch-screen--error': screenJoinState === 'error' }\"\n\t\t\t:aria-busy=\"screenJoinState === 'pending'\" :aria-pressed=\"screenJoinState === 'pending'\"\n\t\t\t:disabled=\"screenJoinState === 'pending'\" @mouseleave=\"clearScreenJoinFailure\"\n\t\t\t@click.stop=\"watchScreen\">Смотреть трансляцию</button>\n\t\t</div>\n\t\t<slot v-if=\"!hideBottomBar\" name=\"bottomBar\">"
+        },
+        {
+          "find": "\tmethods: {",
+          "replace": "\tmethods: {\n\t\twatchScreen() { if (this.screenJoinState !== 'pending') emit('switch-screen-to-id', this.model.attributes.peerId) },\n\t\trefreshScreenJoin() { this.screenJoinState = getScreenJoinState(this.token, this.model.attributes.peerId) },\n\t\tclearScreenJoinFailure() { clearScreenJoinError(this.token, this.model.attributes.peerId) },"
+        },
+        {
+          "find": "</style>",
+          "replace": ".video-container.mshost-screen-card { background: #282828 !important; background-image: none !important; }\n.mshost-screen-card .avatar-container, .mshost-screen-card .videoWrapper { display: none !important; }\n.mshost-screen-card:not(.video-container-big) { position: relative; }\n.mshost-screen-launcher { position: absolute; inset: 0; z-index: 5; display: grid; place-items: center; pointer-events: none; }\n.mshost-screen-preview { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; filter: grayscale(1); opacity: .3; pointer-events: none; }\n.mshost-watch-screen {\n position: relative !important; inset: auto !important; margin: 0 !important; z-index: 1; width: max-content; pointer-events: auto;\n max-width: calc(100% - 16px); height: 44px; padding: 0 14px; border: 1px solid #fff;\n border-radius: 8px; border-color: #fff !important; color: #fff !important; background: #444 !important; font: inherit; font-size: 13px;\n transform: none !important; transition: none !important; opacity: 1; cursor: pointer;\n}\n.mshost-watch-screen:hover, .mshost-watch-screen:active, .mshost-watch-screen[aria-busy=\"true\"] { color: #aaa !important; border-color: #aaa !important; background: #444 !important; }\n.mshost-watch-screen[aria-busy=\"true\"] { cursor: progress; }\n.mshost-watch-screen:focus-visible { outline: 2px solid #888; outline-offset: 3px; }\n.mshost-watch-screen.mshost-watch-screen--error { color: #fff !important; border-color: #fff !important; }\n</style>"
+        },
+        {
+          "find": "\t\t\t\t'presenter-overlay': this.isPresenterOverlay,\n\t\t\t}\n\t\t},\n\n\t\tvideoWrapperClass()",
+          "replace": "\t\t\t\t'presenter-overlay': this.isPresenterOverlay,\n\t\t\t\t'mshost-screen-card': !!this.model.attributes.screen && !this.hasSharedScreen && !this.isPresenterOverlay,\n\t\t\t}\n\t\t},\n\n\t\tvideoWrapperClass()"
+        },
+        {
+          "find": "\tdata() {\n\t\treturn {",
+          "replace": "\tdata() {\n\t\treturn {\n\t\t\tscreenJoinState: 'idle',"
+        },
+        {
+          "find": "\tmounted() {",
+          "replace": "\tmounted() {\n\t\twindow.addEventListener(SCREEN_VIEWING_EVENT, this.refreshScreenJoin)\n\t\tthis.refreshScreenJoin()"
+        },
+        {
+          "find": "\tbeforeUnmount() {",
+          "replace": "\tbeforeUnmount() {\n\t\twindow.removeEventListener(SCREEN_VIEWING_EVENT, this.refreshScreenJoin)"
         }
       ]
     },
@@ -542,6 +614,18 @@
         {
           "find": "\t\t<NcActions\n\t\t\tv-if=\"isScreensharing\"\n\t\t\tid=\"screensharing-button\"\n\t\t\tv-model:open=\"screenSharingMenuOpen\"\n\t\t\t:title=\"screenSharingButtonTitle\"\n\t\t\tvariant=\"error\"\n\t\t\t:aria-label=\"screenSharingButtonAriaLabel\"\n\t\t\t:class=\"screenSharingButtonClass\"\n\t\t\tclass=\"app-navigation-entry-utils-menu-button\"\n\t\t\t:boundariesElement=\"boundaryElement\"\n\t\t\t:disabled=\"!isScreensharingAllowed\">\n\t\t\t<template #icon>\n\t\t\t\t<IconMonitorOff :size=\"20\" />\n\t\t\t</template>\n\t\t\t<!-- Actions -->\n\t\t\t<NcActionButton closeAfterClick @click=\"showScreen\">\n\t\t\t\t<template #icon>\n\t\t\t\t\t<IconMonitor :size=\"20\" />\n\t\t\t\t</template>\n\t\t\t\t{{ t('spreed', 'Show your screen') }}\n\t\t\t</NcActionButton>\n\t\t\t<NcActionButton closeAfterClick @click=\"stopScreen\">\n\t\t\t\t<template #icon>\n\t\t\t\t\t<IconMonitorOff :size=\"20\" />\n\t\t\t\t</template>\n\t\t\t\t{{ t('spreed', 'Stop screensharing') }}\n\t\t\t</NcActionButton>\n\t\t</NcActions>",
           "replace": "\t\t<NcButton\n\t\t\tv-if=\"isScreensharing\"\n\t\t\tid=\"screensharing-button\"\n\t\t\t:title=\"t('spreed', 'Stop screensharing')\"\n\t\t\t:aria-label=\"t('spreed', 'Stop screensharing')\"\n\t\t\tvariant=\"error\"\n\t\t\t:class=\"screenSharingButtonClass\"\n\t\t\t@click.stop=\"stopScreen\">\n\t\t\t<template #icon><IconMonitorOff :size=\"20\" /></template>\n\t\t</NcButton>"
+        },
+        {
+          "find": "import { t } from '@nextcloud/l10n'",
+          "replace": "import { t } from '@nextcloud/l10n'\nimport ScreenViewingExitButton from '../CallView/shared/ScreenViewingExitButton.vue'"
+        },
+        {
+          "find": "\tcomponents: {",
+          "replace": "\tcomponents: {\n\t\tScreenViewingExitButton,"
+        },
+        {
+          "find": "\t\t<LocalAudioControlButton",
+          "replace": "\t\t<ScreenViewingExitButton :token=\"token\" :localPeerId=\"localCallParticipantModel.attributes.peerId\" />\n\t\t<LocalAudioControlButton"
         }
       ]
     },
@@ -560,6 +644,272 @@
         {
           "find": "\tmethods: {",
           "replace": "\tmethods: {\n\t\tshowScreenVolume(event) { if (this.callParticipantModel) openParticipantVolume(event, this.callParticipantModel.attributes, this.token, 'screen') },"
+        }
+      ]
+    },
+    {
+      "path": "src/utils/webrtc/simplewebrtc/peer.js",
+      "sha256": "0ed5dba4fc442ea11bce5d6e268b7712bcce829ab7f2a3be49f58934f0ef0696",
+      "edits": [
+        {
+          "find": "import { isSafari } from '../../browserCheck.ts'",
+          "replace": "import { isSafari } from '../../browserCheck.ts'\nimport { configureScreenSenders } from '../../media/ScreenSenderParameters.js'"
+        },
+        {
+          "find": "Peer.prototype.offer = function(options) {",
+          "replace": "Peer.prototype._configureScreenSenders = async function() {\n\tif (this.type !== 'screen' || !this.sharemyscreen || this.receiverOnly) return\n\ttry {\n\t\tawait configureScreenSenders(this.pc)\n\t} catch (error) {\n\t\tconsole.warn('Could not apply screen sender limits:', error.name)\n\t}\n}\n\nPeer.prototype.offer = function(options) {"
+        },
+        {
+          "find": "this.pc.setLocalDescription(answer).then(function() {",
+          "replace": "this.pc.setLocalDescription(answer).then(async function() {\n\t\t\tawait this._configureScreenSenders()"
+        },
+        {
+          "find": "this.pc.setRemoteDescription(answer).catch(function(error) {",
+          "replace": "this.pc.setRemoteDescription(answer).then(() => this._configureScreenSenders()).catch(function(error) {"
+        },
+        {
+          "find": "import { configureScreenSenders } from '../../media/ScreenSenderParameters.js'",
+          "replace": "import { configureScreenSenders } from '../../media/ScreenSenderParameters.js'\nimport { applyScreenReceiverState } from '../../media/ScreenReceiverPolicy.js'"
+        },
+        {
+          "find": "Peer.prototype.handleOffer = function(offer) {",
+          "replace": "Peer.prototype._applyScreenReceiving = function(options) {\n\tapplyScreenReceiverState(this, this._mshostScreenReceiving, options)\n}\n\nPeer.prototype.handleOffer = function(offer) {"
+        },
+        {
+          "find": "\t\tthis._blockRemoteVideoIfNeeded()",
+          "replace": "\t\tthis._blockRemoteVideoIfNeeded()\n\t\tthis._applyScreenReceiving({ force: true, allowOffer: false })"
+        },
+        {
+          "find": "\t\t\tawait this._configureScreenSenders()",
+          "replace": "\t\t\tawait this._configureScreenSenders()\n\t\t\tthis._applyScreenReceiving({ force: true, allowOffer: false })"
+        },
+        {
+          "find": "this.pc.setRemoteDescription(answer).then(() => this._configureScreenSenders()).catch(function(error) {",
+          "replace": "this.pc.setRemoteDescription(answer).then(async () => { await this._configureScreenSenders(); this._applyScreenReceiving() }).catch(function(error) {"
+        }
+      ]
+    },
+    {
+      "path": "src/utils/media/ScreenSenderParameters.js",
+      "source": "files/src/utils/media/ScreenSenderParameters.js"
+    },
+    {
+      "path": "src/components/CallView/CallView.vue",
+      "sha256": "e244c358871f3c7a110e767c2db6eee6703d251b3d3c63c5b503622c51048558",
+      "edits": [
+        {
+          "find": "import RemoteVideoBlocker from '../../utils/webrtc/RemoteVideoBlocker.js'",
+          "replace": "import RemoteVideoBlocker from '../../utils/webrtc/RemoteVideoBlocker.js'\nimport { updateScreenAvailability, selectScreen, exitScreen, setWatchedScreen, SCREEN_EXIT_EVENT, setScreenJoinState } from '../../utils/media/ScreenShareViewing.js'"
+        },
+        {
+          "find": "\t\t\tscreens: [],",
+          "replace": "\t\t\tscreens: [],\n\t\t\twatchedScreenId: null,"
+        },
+        {
+          "find": "return this.screens.length > 0",
+          "replace": "return this.watchedScreenId !== null"
+        },
+        {
+          "find": "this.selectedVideoPeerId !== null && this.screens.includes(this.selectedVideoPeerId)",
+          "replace": "this.watchedScreenId !== null && this.selectedVideoPeerId === this.watchedScreenId"
+        },
+        {
+          "find": "this.screens[0] === localCallParticipantModel.attributes.peerId",
+          "replace": "this.watchedScreenId === localCallParticipantModel.attributes.peerId"
+        },
+        {
+          "find": "\t\tshownRemoteScreenPeerId() {\n\t\t\tif (!this.screenSharingActive || !this.hasRemoteScreen) {\n\t\t\t\treturn null\n\t\t\t}\n\n\t\t\tif (this.screens.includes(this.selectedVideoPeerId)) {\n\t\t\t\treturn this.selectedVideoPeerId\n\t\t\t}\n\n\t\t\tif (!this.hasSelectedScreen) {\n\t\t\t\treturn this.screens[0]\n\t\t\t}\n\n\t\t\treturn null\n\t\t},\n",
+          "replace": "\t\tshownRemoteScreenPeerId() {\n\t\t\treturn this.watchedScreenId === localCallParticipantModel.attributes.peerId ? null : this.watchedScreenId\n\t\t},\n"
+        },
+        {
+          "find": "\t\tcallParticipantModelsWithScreen(newValue, previousValue) {\n\t\t\t// Everytime a new screen is shared, switch to promoted view\n\t\t\tif (newValue.length > previousValue.length) {\n\t\t\t\tthis.callViewStore.startPresentation(this.token)\n\t\t\t} else if (newValue.length === 0 && previousValue.length > 0 && !this.hasLocalScreen && !this.selectedVideoPeerId) {\n\t\t\t\t// last screen share stopped and no selected video, restoring previous state\n\t\t\t\tthis.callViewStore.stopPresentation(this.token)\n\t\t\t}\n\t\t},\n\n\t\tshowLocalScreen(showLocalScreen) {\n\t\t\t// Everytime the local screen is shared, switch to promoted view\n\t\t\tif (showLocalScreen) {\n\t\t\t\tthis.callViewStore.startPresentation(this.token)\n\t\t\t} else if (this.callParticipantModelsWithScreen.length === 0 && !this.selectedVideoPeerId) {\n\t\t\t\t// last screen share stopped and no selected video, restoring previous state\n\t\t\t\tthis.callViewStore.stopPresentation(this.token)\n\t\t\t}\n\t\t},\n",
+          "replace": ""
+        },
+        {
+          "find": "\t\t_setScreenAvailable(id, screen) {\n\t\t\tif (screen) {\n\t\t\t\tthis.screens.unshift(id)\n\n\t\t\t\treturn\n\t\t\t}\n\n\t\t\tconst index = this.screens.indexOf(id)\n\t\t\tif (index !== -1) {\n\t\t\t\tthis.screens.splice(index, 1)\n\t\t\t}\n\t\t},\n",
+          "replace": "\t\t_setScreenAvailable(id, screen) {\n\t\t\tthis._applyScreenViewing(updateScreenAvailability(this, id, !!screen))\n\t\t},\n\n\t\t_applyScreenViewing(state) {\n\t\t\tconst previous = this.watchedScreenId\n\t\t\tthis.screens = state.screens\n\t\t\tthis.watchedScreenId = state.watchedScreenId\n\t\t\tsetWatchedScreen(this.token, this.watchedScreenId)\n\t\t\tfor (const model of this.callParticipantModels) model.setScreenReceiving(model.attributes.peerId === this.watchedScreenId)\n\t\t\tif (previous !== this.watchedScreenId) {\n\t\t\t\tthis.callViewStore.setSelectedVideoPeerId(null)\n\t\t\t\tif (this.watchedScreenId !== null) this.callViewStore.startPresentation(this.token)\n\t\t\t\telse this.callViewStore.stopPresentation(this.token)\n\t\t\t}\n\t\t\tthis._setScreenVisible()\n\t\t\tthis._setPromotedParticipant()\n\t\t},\n\n\t\texitScreenViewing() {\n\t\t\tthis._applyScreenViewing(exitScreen(this))\n\t\t},\n\n\t\t_handleScreenExit(event) {\n\t\t\tif (event.detail?.token === this.token && event.detail.peerId === this.watchedScreenId) this.exitScreenViewing()\n\t\t},\n"
+        },
+        {
+          "find": "\t\t\tthis.screens.splice(index, 1)\n\t\t\tthis.screens.unshift(id)",
+          "replace": "\t\t\tthis._applyScreenViewing(selectScreen(this, id))"
+        },
+        {
+          "find": "if (!this.screens.length) {",
+          "replace": "if (this.watchedScreenId === null) {"
+        },
+        {
+          "find": "if (this.screens[0] === this.localCallParticipantModel.attributes.peerId) {",
+          "replace": "if (this.watchedScreenId === this.localCallParticipantModel.attributes.peerId) {"
+        },
+        {
+          "find": "this.sharedDatas[this.screens[0]].screenVisible = true",
+          "replace": "if (this.sharedDatas[this.watchedScreenId]) this.sharedDatas[this.watchedScreenId].screenVisible = true"
+        },
+        {
+          "find": ":screens=\"screens\"\n\t\t\t:localSharedData",
+          "replace": ":screens=\"watchedScreenId === null ? [] : [watchedScreenId]\"\n\t\t\t:localSharedData"
+        },
+        {
+          "find": "\t\t\t\tthis.screens[index] = newValue",
+          "replace": "\t\t\t\tthis.screens[index] = newValue\n\t\t\t\tif (this.watchedScreenId === previousValue) this.watchedScreenId = newValue\n\t\t\t\tsetWatchedScreen(this.token, this.watchedScreenId)\n\t\t\t\tthis._setScreenVisible()"
+        },
+        {
+          "find": "\t\tthis.updateDataFromCallParticipantModels(this.callParticipantModels)",
+          "replace": "\t\tthis.updateDataFromCallParticipantModels(this.callParticipantModels)\n\t\tthis._setScreenAvailable(localCallParticipantModel.attributes.peerId, this.localScreen)"
+        },
+        {
+          "find": "\tbeforeUnmount() {",
+          "replace": "\tbeforeUnmount() {\n\t\tsetWatchedScreen(this.token, null)"
+        },
+        {
+          "find": "\t\t\t\tthis.adjustSimulcastQualityForParticipant(addedModel)",
+          "replace": "\t\t\t\tthis._setScreenAvailable(addedModel.attributes.peerId, addedModel.attributes.screen)\n\t\t\t\tthis.adjustSimulcastQualityForParticipant(addedModel)"
+        },
+        {
+          "find": "\t\tsubscribe('switch-screen-to-id', this._switchScreenToId)",
+          "replace": "\t\tsubscribe('switch-screen-to-id', this._switchScreenToId)\n\t\twindow.addEventListener(SCREEN_EXIT_EVENT, this._handleScreenExit)"
+        },
+        {
+          "find": "\t\tunsubscribe('switch-screen-to-id', this._switchScreenToId)",
+          "replace": "\t\tunsubscribe('switch-screen-to-id', this._switchScreenToId)\n\t\twindow.removeEventListener(SCREEN_EXIT_EVENT, this._handleScreenExit)"
+        },
+        {
+          "find": "import { showMessage } from '@nextcloud/dialogs'",
+          "replace": "import { showMessage, showError } from '@nextcloud/dialogs'\nimport { awaitScreenFrame } from '../../utils/media/awaitScreenFrame.js'"
+        },
+        {
+          "find": "\t\t\tconst previous = this.watchedScreenId",
+          "replace": "\t\t\tif (this._screenJoinRequest && state.watchedScreenId !== this.watchedScreenId) this._cancelScreenJoin()\n\t\t\tconst previous = this.watchedScreenId"
+        },
+        {
+          "find": "\t\t\tthis.watchedScreenId = state.watchedScreenId\n\t\t\tsetWatchedScreen(this.token, this.watchedScreenId)",
+          "replace": "\t\t\tthis.watchedScreenId = state.watchedScreenId\n\t\t\tconst owner = this.callParticipantModels.find(model => model.attributes.peerId === this.watchedScreenId)?.attributes\n\t\t\tsetWatchedScreen(this.token, this.watchedScreenId, owner)"
+        },
+        {
+          "find": "model.setScreenReceiving(model.attributes.peerId === this.watchedScreenId)",
+          "replace": "model.setScreenReceiving(model.attributes.peerId === this.watchedScreenId || model.attributes.peerId === this._screenJoinRequest?.peerId)"
+        },
+        {
+          "find": "\t\texitScreenViewing() {\n",
+          "replace": "\t\texitScreenViewing() {\n\t\t\tthis._cancelScreenJoin()\n"
+        },
+        {
+          "find": "\t\t_setScreenAvailable(id, screen) {\n",
+          "replace": "\t\t_setScreenAvailable(id, screen) {\n\t\t\tif (!screen && this._screenJoinRequest?.peerId === id) this._cancelScreenJoin()\n"
+        },
+        {
+          "find": "\tbeforeUnmount() {\n",
+          "replace": "\tbeforeUnmount() {\n\t\tthis._cancelScreenJoin()\n\t\tsetScreenJoinState(this.token, null, 'idle')\n"
+        },
+        {
+          "find": "\t\t_switchScreenToId(id) {\n\t\t\tconst index = this.screens.indexOf(id)\n\t\t\tif (index === -1) {\n\t\t\t\treturn\n\t\t\t}\n\n\t\t\tif (this.callViewStore.presentationStarted) {\n\t\t\t\tthis.callViewStore.setCallViewMode({\n\t\t\t\t\ttoken: this.token,\n\t\t\t\t\tisGrid: false,\n\t\t\t\t\tisStripeOpen: false,\n\t\t\t\t\tclearLast: false,\n\t\t\t\t})\n\t\t\t} else {\n\t\t\t\tthis.callViewStore.startPresentation(this.token)\n\t\t\t}\n\t\t\tthis.callViewStore.setSelectedVideoPeerId(null)\n\t\t\tthis._applyScreenViewing(selectScreen(this, id))\n\t\t},\n",
+          "replace": "\t\t_cancelScreenJoin() {\n\t\t\tconst request = this._screenJoinRequest\n\t\t\tif (!request) return\n\t\t\tthis._screenJoinRequest = null\n\t\t\trequest.controller.abort()\n\t\t\trequest.model.setScreenReceiving(request.peerId === this.watchedScreenId)\n\t\t\tsetScreenJoinState(this.token, request.peerId, 'idle')\n\t\t},\n\n\t\tasync _switchScreenToId(id) {\n\t\t\tif (!this.screens.includes(id) || this._screenJoinRequest?.peerId === id) return\n\t\t\tthis._cancelScreenJoin()\n\t\t\tif (id !== this.watchedScreenId && id !== this.localCallParticipantModel.attributes.peerId) {\n\t\t\t\tconst model = this.callParticipantModels.find(model => model.attributes.peerId === id)\n\t\t\t\tif (!model) return\n\t\t\t\tconst request = { peerId: id, model, controller: new AbortController() }\n\t\t\t\tthis._screenJoinRequest = request\n\t\t\t\tsetScreenJoinState(this.token, id, 'pending')\n\t\t\t\ttry {\n\t\t\t\t\tmodel.setScreenReceiving(true)\n\t\t\t\t\tawait awaitScreenFrame(model.attributes.screen, { signal: request.controller.signal })\n\t\t\t\t\tif (this._screenJoinRequest !== request || !this.screens.includes(id)) return\n\t\t\t\t\tthis._screenJoinRequest = null\n\t\t\t\t\tsetScreenJoinState(this.token, id, 'idle')\n\t\t\t\t} catch (error) {\n\t\t\t\t\tif (this._screenJoinRequest !== request) return\n\t\t\t\t\tthis._screenJoinRequest = null\n\t\t\t\t\tmodel.setScreenReceiving(id === this.watchedScreenId)\n\t\t\t\t\tsetScreenJoinState(this.token, id, 'error')\n\t\t\t\t\tshowError('Не удалось открыть трансляцию. Повторите попытку.')\n\t\t\t\t\treturn\n\t\t\t\t}\n\t\t\t}\n\t\t\tif (this.callViewStore.presentationStarted) {\n\t\t\t\tthis.callViewStore.setCallViewMode({\n\t\t\t\t\ttoken: this.token,\n\t\t\t\t\tisGrid: false,\n\t\t\t\t\tisStripeOpen: false,\n\t\t\t\t\tclearLast: false,\n\t\t\t\t})\n\t\t\t} else {\n\t\t\t\tthis.callViewStore.startPresentation(this.token)\n\t\t\t}\n\t\t\tthis.callViewStore.setSelectedVideoPeerId(null)\n\t\t\tthis._applyScreenViewing(selectScreen(this, id))\n\t\t},\n"
+        }
+      ]
+    },
+    {
+      "path": "src/utils/media/ScreenShareViewing.js",
+      "source": "files/src/utils/media/ScreenShareViewing.js"
+    },
+    {
+      "path": "src/components/CallView/shared/ViewerOverlayCallView.vue",
+      "sha256": "8c9db5d5587eb7004d9736af66abe21d9fe7423beec8f24a668e3de46509f9aa",
+      "edits": [
+        {
+          "find": "model && screens[model.attributes.peerId]",
+          "replace": "model && screens.includes(model.attributes.peerId)"
+        }
+      ]
+    },
+    {
+      "path": "src/utils/webrtc/models/CallParticipantModel.js",
+      "sha256": "6b4cca417d3d09e81585526ddb608a9aca33b1492050fea89b696170ccdc1e57",
+      "edits": [
+        {
+          "find": "import EmitterMixin from '../../EmitterMixin.js'",
+          "replace": "import EmitterMixin from '../../EmitterMixin.js'\nimport { applyScreenReceiverState } from '../../media/ScreenReceiverPolicy.js'"
+        },
+        {
+          "find": "\t\t\tthis.set('screen', this.get('screenPeer').stream || null)",
+          "replace": "\t\t\tthis.set('screen', this.get('screenPeer').stream || null)\n\t\t\tthis.setScreenReceiving(this._screenReceiving ?? true)"
+        },
+        {
+          "find": "\n\tsetActor(actorType, actorId) {",
+          "replace": "\n\tsetScreenReceiving(enabled) {\n\t\tthis._screenReceiving = enabled\n\t\tconst peer = this.get('screenPeer')\n\t\tif (peer) peer._mshostScreenReceiving = enabled\n\t\tapplyScreenReceiverState(peer, enabled)\n\t},\n\n\tsetActor(actorType, actorId) {"
+        },
+        {
+          "find": "\t\t\tthis.setSimulcastScreenQuality(this._simulcastScreenQuality)\n\t\t}\n\t},",
+          "replace": "\t\t\tthis.setSimulcastScreenQuality(this._simulcastScreenQuality)\n\t\t}\n\t\tthis.setScreenReceiving(this._screenReceiving ?? true)\n\t},"
+        },
+        {
+          "find": "\t\tscreen: null,",
+          "replace": "\t\tscreen: null,\n\t\tscreenPreview: null,"
+        },
+        {
+          "find": "\t\tthis.set('screenPeer', screenPeer ? markRaw(screenPeer) : null)",
+          "replace": "\t\tthis.set('screenPeer', screenPeer ? markRaw(screenPeer) : null)\n\t\tif (!screenPeer) this.set('screenPreview', null)"
+        }
+      ]
+    },
+    {
+      "path": "src/utils/media/ScreenReceiverPolicy.js",
+      "source": "files/src/utils/media/ScreenReceiverPolicy.js"
+    },
+    {
+      "path": "src/components/CallView/shared/ScreenViewingExitButton.vue",
+      "source": "files/src/components/CallView/shared/ScreenViewingExitButton.vue"
+    },
+    {
+      "path": "src/types/index.ts",
+      "sha256": "3ce397b6c6bb01befde6a7f5654b509ca8d2112bc0811cc20b9dee96396d6a09",
+      "edits": [
+        {
+          "find": "\tsetSimulcastScreenQuality(quality: number): void",
+          "replace": "\tsetSimulcastScreenQuality(quality: number): void\n\tsetScreenReceiving(enabled: boolean): void"
+        }
+      ]
+    },
+    {
+      "path": "src/utils/media/awaitScreenFrame.js",
+      "source": "files/src/utils/media/awaitScreenFrame.js"
+    },
+    {
+      "path": "src/utils/media/ScreenPreviewService.js",
+      "source": "files/src/utils/media/ScreenPreviewService.js"
+    },
+    {
+      "path": "src/utils/media/captureScreenPreview.js",
+      "source": "files/src/utils/media/captureScreenPreview.js"
+    },
+    {
+      "path": "src/utils/e2ee/encryption.js",
+      "sha256": "76a7a63abfa532f16cfa1a61dd4894a60605589c9006446c709e31c67364d711",
+      "edits": [
+        {
+          "find": "\t/**\n\t * Set the WebRTC instance to use.\n\t *\n\t * @param {import('../webrtc/simplewebrtc/simplewebrtc.js').default} webrtc The WebRTC instance.\n\t */\n\tsetWebRtc(webrtc) {",
+          "replace": "\tencryptScreenPreview(peerId, value) {\n\t\tconst session = this._sessions[peerId]?.session\n\t\tif (!session) return null\n\t\ttry {\n\t\t\treturn { version: 1, encrypted: true, ciphertext: session.encrypt(JSON.stringify({ purpose: 'mshost.screen-preview.v1', value })) }\n\t\t} catch { return null }\n\t}\n\n\tdecryptScreenPreview(peerId, payload) {\n\t\tconst session = this._sessions[peerId]?.session\n\t\tif (!session || payload?.version !== 1 || payload.encrypted !== true\n\t\t\t|| ![0, 1].includes(payload.ciphertext?.type)\n\t\t\t|| typeof payload.ciphertext?.body !== 'string' || payload.ciphertext.body.length > 48000) return null\n\t\ttry {\n\t\t\tconst data = JSON.parse(session.decrypt(payload.ciphertext.type, payload.ciphertext.body))\n\t\t\treturn data.purpose === 'mshost.screen-preview.v1' ? data.value : null\n\t\t} catch { return null }\n\t}\n\n\t/**\n\t * Set the WebRTC instance to use.\n\t *\n\t * @param {import('../webrtc/simplewebrtc/simplewebrtc.js').default} webrtc The WebRTC instance.\n\t */\n\tsetWebRtc(webrtc) {"
+        },
+        {
+          "find": "\t\twebrtc.on('createdPeer', this._handlePeerCreatedBound)",
+          "replace": "\t\twebrtc.screenPreviewEncryption = this\n\t\twebrtc.on('createdPeer', this._handlePeerCreatedBound)"
+        },
+        {
+          "find": "\t\t\tdelete this._webrtc.webrtc.config.peerConnectionConfig.encodedInsertableStreams\n\t\t}",
+          "replace": "\t\t\tdelete this._webrtc.webrtc.config.peerConnectionConfig.encodedInsertableStreams\n\t\t\tdelete this._webrtc.screenPreviewEncryption\n\t\t}"
+        },
+        {
+          "find": "\t\t\tthis._webrtc = null",
+          "replace": "\t\t\tdelete this._webrtc.screenPreviewEncryption\n\t\t\tthis._webrtc = null"
+        }
+      ]
+    },
+    {
+      "path": "src/utils/webrtc/index.js",
+      "sha256": "c0c514e453a44739593b87f0adaecec25b55d68fd963057ec5deb1d902b10be1",
+      "edits": [
+        {
+          "find": "\twebRtc = initWebRtc(signaling, callParticipantCollection, localCallParticipantModel)",
+          "replace": "\twebRtc = initWebRtc(signaling, callParticipantCollection, localCallParticipantModel)\n\twebRtc.screenPreviewEncryptionRequired = !!Encryption.isEnabled()"
         }
       ]
     }

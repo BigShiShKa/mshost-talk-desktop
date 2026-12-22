@@ -10,7 +10,8 @@ const { PassThrough } = require('node:stream')
 require('../apply-talk-patches.cjs').prepareTalk()
 function load(file, dependencies = {}, bundle = false) {
 	const target = path.resolve(__dirname, '../..', file)
-	const code = bundle ? esbuild.buildSync({ entryPoints: [target], bundle: true, write: false, format: 'cjs', platform: 'node', external: ['electron', '@nextcloud/dialogs'], logLevel: 'silent' }).outputFiles[0].text : esbuild.transformSync(fs.readFileSync(target, 'utf8'), { format: 'cjs', loader: 'ts', logLevel: 'silent' }).code
+	const define = { 'import.meta.url': JSON.stringify(require('node:url').pathToFileURL(target).href) }
+	const code = bundle ? esbuild.buildSync({ entryPoints: [target], bundle: true, write: false, format: 'cjs', platform: 'node', external: ['electron', '@nextcloud/dialogs'], define, logLevel: 'silent' }).outputFiles[0].text : esbuild.transformSync(fs.readFileSync(target, 'utf8'), { format: 'cjs', loader: 'ts', define, logLevel: 'silent' }).code
 	const mod = { exports: {} }
 	new Function('require', 'module', 'exports', code)(name => dependencies[name] ?? require(name), mod, mod.exports)
 	return mod.exports
@@ -65,25 +66,35 @@ test('signaling session replacement restores active-call ownership without anoth
 	participants.mutations.setInCall(state, { token: 'a', sessionId: 'new', flags: 3 })
 	assert.equal(active.token, 'a', 'new signaling session must restore call A before Vue flushes navigation watchers')
 })
-test('AudioContext initialization failure always stops the already started native capture', async t => {
+test('AudioContext initialization failure never starts native capture', async t => {
 	const previousWindow = global.window, previousContext = global.AudioContext
-	const stops = []
-	global.window = { TALK_DESKTOP: { startAudioCapture: async () => ({ captureId: 'capture', sampleRate: 48000 }), stopAudioCapture: async id => stops.push(id) } }
+	const stops = []; let starts = 0
+	global.window = { TALK_DESKTOP: { startAudioCapture: async () => { starts++; return { captureId: 'capture', sampleRate: 48000 } }, stopAudioCapture: async id => stops.push(id) } }
 	global.AudioContext = class { constructor() { throw new Error('No audio context') } }
 	t.after(() => { global.window = previousWindow; global.AudioContext = previousContext })
 	const { createApplicationAudio } = load('src/talk/renderer/screensharing/audioCaptureClient.ts', { '@nextcloud/dialogs': { showError() {} } })
-	await assert.rejects(createApplicationAudio({ sourceId: 'window:1:0', audioMode: 'application' }, { removeEventListener() {} }))
-	assert.deepEqual(stops, ['capture'])
+	await assert.rejects(createApplicationAudio({ sourceId: 'window:1:0', audioMode: 'application' }, new EventTarget()), /No audio context/)
+	assert.equal(starts, 0)
+	assert.deepEqual(stops, [])
 })
 test('aborting while native startup is pending cancels immediately and disposes a late result', async t => {
-	const previousWindow = global.window
+	const previousWindow = global.window, previousContext = global.AudioContext, previousNode = global.AudioWorkletNode
 	let finish, cancelled = 0
 	const stops = []
 	global.window = { TALK_DESKTOP: { startAudioCapture: () => new Promise(resolve => { finish = resolve }), cancelAudioCapture: async () => cancelled++, stopAudioCapture: async id => stops.push(id) } }
-	t.after(() => { global.window = previousWindow })
+	global.AudioContext = class {
+		audioWorklet = { async addModule() {} }
+		createMediaStreamDestination() { const track = { readyState: 'live', stop() {} }; return { stream: { getTracks: () => [track], getAudioTracks: () => [track] } } }
+		async resume() {}
+		async close() {}
+	}
+	global.AudioWorkletNode = class { port = { postMessage() {} }; connect() {}; disconnect() {} }
+	t.after(() => { global.window = previousWindow; global.AudioContext = previousContext; global.AudioWorkletNode = previousNode })
 	const { createApplicationAudio } = load('src/talk/renderer/screensharing/audioCaptureClient.ts', { '@nextcloud/dialogs': { showError() {} } })
 	const controller = new AbortController()
-	const promise = createApplicationAudio({ sourceId: 'window:1:0', audioMode: 'application' }, { removeEventListener() {} }, controller.signal)
+	const promise = createApplicationAudio({ sourceId: 'window:1:0', audioMode: 'application' }, new EventTarget(), controller.signal)
+	await new Promise(resolve => setImmediate(resolve))
+	assert.equal(typeof finish, 'function', 'the test must reach pending native startup')
 	controller.abort()
 	assert.equal(cancelled, 1)
 	finish({ captureId: 'late', sampleRate: 48000 })

@@ -9,6 +9,7 @@ export async function createApplicationAudio(selection: AudioCaptureSelection, v
 	let node: AudioWorkletNode | undefined
 	let destination: MediaStreamAudioDestinationNode | undefined
 	let timer: ReturnType<typeof setTimeout> | undefined
+	const videoEnded = () => videoTrack.readyState === 'ended'
 	const stop = () => {
 		if (stopped) return
 		stopped = true
@@ -25,18 +26,21 @@ export async function createApplicationAudio(selection: AudioCaptureSelection, v
 	try {
 		signal?.throwIfAborted()
 		signal?.addEventListener('abort', abort, { once: true })
-		const result: AudioCaptureStarted = await window.TALK_DESKTOP.startAudioCapture(selection)
-		started = result
-		if (stopped || signal?.aborted) { void window.TALK_DESKTOP.stopAudioCapture(result.captureId).catch(() => {}); throw new DOMException('Демонстрация отменена', 'AbortError') }
-		context = new AudioContext({ sampleRate: result.sampleRate })
+		videoTrack.addEventListener('ended', stop)
+		// Prepare the consumer before recording: worklet/module startup must not queue old sound.
+		context = new AudioContext({ sampleRate: 48000, latencyHint: 'interactive' })
 		await context.audioWorklet.addModule(new URL('./pcm.worklet.js', import.meta.url).href)
+		if (stopped || signal?.aborted || videoEnded()) throw new DOMException('Демонстрация отменена', 'AbortError')
 		node = new AudioWorkletNode(context, 'mshost-pcm-source', { numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [2] })
 		destination = context.createMediaStreamDestination()
 		node.connect(destination)
 		await context.resume()
 		signal?.throwIfAborted()
+		if (stopped || videoEnded()) throw new DOMException('Демонстрация отменена', 'AbortError')
+		const result: AudioCaptureStarted = await window.TALK_DESKTOP.startAudioCapture(selection)
+		started = result
+		if (stopped || signal?.aborted || videoEnded()) { void window.TALK_DESKTOP.stopAudioCapture(result.captureId).catch(() => {}); throw new DOMException('Демонстрация отменена', 'AbortError') }
 		const track = destination.stream.getAudioTracks()[0]
-		videoTrack.addEventListener('ended', stop)
 		async function poll() {
 			if (stopped) return
 			if (track.readyState === 'ended' || videoTrack.readyState === 'ended') { stop(); return }

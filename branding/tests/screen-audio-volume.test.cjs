@@ -13,12 +13,14 @@ test('actual participant player routes independent voice and screen gains and cl
 	global.HTMLAudioElement = class {}
 	const source = fs.readFileSync(path.join(__dirname, '../../spreed/src/utils/webrtc/CallParticipantsAudioPlayer.js'), 'utf8')
 	let voicePercent = 100, screenPercent = 100
+	let watched = true
 	class Gain {
 		constructor(stream) { this.stream = { processed: stream }; this.percent = 100 }
 		setVolume(value) { this.percent = value }
 		destroy() { this.destroyed = true }
 	}
 	const dependencies = {
+		'../media/ScreenShareViewing.js': { SCREEN_VIEWING_EVENT: 'viewing', isScreenWatched: (token, peer) => watched && token === 'call-a' && peer === 'peer' },
 		'../attachmediastream.js': stream => Object.assign(new HTMLAudioElement(), { srcObject: stream }),
 		'../webrtc/index.js': { mediaDevicesManager: { attributes: { audioOutputId: 'default' }, isAudioOutputSelectSupported: false }, localMediaModel: { get: () => 'call-a' } },
 		'../media/ParticipantVoiceGain.js': Gain,
@@ -38,6 +40,12 @@ test('actual participant player routes independent voice and screen gains and cl
 		assert.equal(voice.percent, 150); assert.equal(screen.percent, 100)
 		screenPercent = 35; window.dispatchEvent(new Event('screen'))
 		assert.equal(voice.percent, 150); assert.equal(screen.percent, 35)
+		watched = false; window.dispatchEvent(new Event('viewing'))
+		assert.equal(voice.percent, 150); assert.equal(screen.percent, 0)
+		screenPercent = 70; window.dispatchEvent(new Event('screen'))
+		assert.equal(screen.percent, 0, 'volume changes must not unmute an unwatched share')
+		watched = true; window.dispatchEvent(new Event('viewing'))
+		assert.equal(screen.percent, 70, 'rejoining restores the saved share volume')
 		player.destroy(); player = null
 		assert(voice.destroyed && screen.destroyed)
 	} finally { player?.destroy(); global.window = previousWindow; global.HTMLAudioElement = previousAudio }

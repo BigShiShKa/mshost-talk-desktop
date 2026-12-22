@@ -1,5 +1,8 @@
 /* SPDX-FileCopyrightText: 2026 MSHost contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later */
+// Live audio must recover freshness after a stalled consumer, not replay its backlog.
+// Capacity tolerates normal pipe/IPC batching; it is not a mandatory playout delay.
+const MAX_PCM_BYTES = 48000 * 2 * 4 * 0.08
 export class CaptureAudioBuffer {
 	ready = false
 	private handshake = Buffer.alloc(0)
@@ -17,8 +20,8 @@ export class CaptureAudioBuffer {
 			this.ready = true
 		}
 		this.pcm = Buffer.concat([this.pcm, bytes])
-		if (this.pcm.length > 192000) {
-			const discard = Math.ceil((this.pcm.length - 192000) / 8) * 8
+		if (this.pcm.length > MAX_PCM_BYTES) {
+			const discard = Math.ceil((this.pcm.length - MAX_PCM_BYTES) / 8) * 8
 			this.pcm = this.pcm.subarray(discard)
 		}
 	}

@@ -16,7 +16,7 @@ test('capture protocol handles split handshake and aligned PCM with bounded late
 	stream.append(Buffer.from([4, 5, 6, 7, 8]))
 	assert.deepEqual([...stream.read()], [1, 2, 3, 4, 5, 6, 7, 8])
 	stream.append(Buffer.alloc(400000, 1))
-	assert.equal(stream.read().length, 192000)
+	assert.equal(stream.read().length, 30720)
 })
 test('unexpected helper protocol is rejected before data reaches renderer', () => {
 	assert.equal(typeof CaptureAudioBuffer, 'function')
